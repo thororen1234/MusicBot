@@ -43,3 +43,11 @@ test('language command requires Manage Server by default', () => {
     const body = commandBodies().find((b) => b.name === 'language');
     assert.equal(body.default_member_permissions, String(1n << 5n));
 });
+
+test('play takes a query or a file and a source; search takes a source', () => {
+    const bodies = commandBodies();
+    const play = bodies.find((b) => b.name === 'play');
+    assert.deepEqual(play.options.map((o) => [o.name, Boolean(o.required)]), [['query', false], ['file', false], ['source', false], ['next', false]]);
+    assert.deepEqual(play.options[2].choices.map((c) => c.value), ['youtube', 'tidal', 'soundcloud']);
+    assert.deepEqual(bodies.find((b) => b.name === 'search').options.map((o) => o.name), ['query', 'source']);
+});

@@ -20,6 +20,8 @@ const PROVIDERS = [
     { id: 'soundgasm', hosts: [/(^|\.)soundgasm\.net$/] },
     { id: 'pixeldrain', hosts: [/(^|\.)pixeldrain\.com$/] },
     { id: 'tumblr', hosts: [/(^|\.)tumblr\.com$/] },
+    { id: 'flowerytts', hosts: [], identifiers: [/^(ftts:\/\/|tts:)/i] },
+    { id: 'speechtts', hosts: [], identifiers: [/^speak:/i] },
     { id: 'pornhub', hosts: [/(^|\.)pornhub\.com$/, /(^|\.)pornhubpremium\.com$/], identifiers: [/^phsearch1?:.+/i] },
 ];
 
@@ -36,6 +38,7 @@ function providerOf(query) {
         return 'youtube';
     }
     if (!['http:', 'https:'].includes(url.protocol)) return 'youtube';
+    if (/\.streamdeckaudio$/i.test(url.pathname)) return 'streamdeck';
     const hostname = url.hostname.toLowerCase();
     const provider = PROVIDERS.find((entry) => entry.hosts.some((pattern) => pattern.test(hostname)));
     if (provider) return provider.id;

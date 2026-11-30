@@ -337,3 +337,60 @@ test('simultaneous /play calls are added one after another (no duplicate queues)
     assert.deepEqual(results.map((r) => r.started), [true, false, false]);
     assert.deepEqual(results.map((r) => r.position), [0, 1, 2]);
 });
+
+test('play() searches the chosen source first, then YouTube, and routes TTS and uploads to their plugins', async () => {
+    const config = require('../src/config');
+    const { manager } = setup();
+    manager.distube.voices.join = async () => undefined;
+    const played = [];
+    manager.distube.play = async (vc, resolved, options) => played.push([resolved, options.metadata.source]);
+    const resolved = [];
+    manager.distube.handler.resolve = async (query, options) => { resolved.push([query, options.metadata.source]); return makeSong(9); };
+    const voiceChannel = { guild: { id: ids.guild } };
+    const play = (query, extra = {}) => manager.play({ voiceChannel, member: fakeMember(), query, ...extra });
+
+    await assert.rejects(play('one more time', { source: 'tidal' }), (e) => e.errorCode === 'TIDAL_NOT_CONFIGURED');
+    Object.defineProperty(manager.tidal, 'configured', { value: true });
+    const exact = makeSong(2, { name: 'One More Time', uploader: { name: 'Daft Punk' } });
+    let tidalResults = [makeSong(1, { name: 'One More Time (Live)', uploader: { name: 'Someone' } }), exact];
+    manager.tidal.search = async () => tidalResults;
+    await play('daft punk one more time', { source: 'tidal' });
+    assert.equal(played.at(-1)[0], exact);
+    assert.equal(played.at(-1)[1], 'tidal');
+    tidalResults = [makeSong(3)];
+    await play('something else', { source: 'tidal' });
+    assert.equal(played.at(-1)[0], tidalResults[0], 'the top Tidal result when none is exact');
+    tidalResults = [];
+    await play('nothing on tidal', { source: 'tidal' });
+    await play('https://open.spotify.com/track/abc', { source: 'tidal' });
+    assert.deepEqual(resolved, [['nothing on tidal', 'tidal'], ['https://open.spotify.com/track/abc', 'tidal']]);
+
+    const soundcloudSong = makeSong(4);
+    manager.soundcloud.searchSong = async () => soundcloudSong;
+    await play('a song', { source: 'soundcloud' });
+    assert.equal(played.at(-1)[0], soundcloudSong);
+
+    config.providers.disabled.add('youtube');
+    try {
+        await assert.rejects(play('nothing on tidal', { source: 'tidal' }), (e) => e.errorCode === 'PROVIDER_DISABLED' && e.message === 'YouTube');
+        await play('a song', { source: 'soundcloud' });
+    } finally {
+        config.providers.disabled.delete('youtube');
+    }
+
+    manager.tts.resolve = async (query) => makeSong(5, { name: query });
+    await play('tts:hello');
+    assert.equal(played.at(-1)[0].name, 'tts:hello');
+    manager.upload.resolve = async (file) => makeSong(6, { name: file.name });
+    await play('', { file: { name: 'clip.mp3' } });
+    assert.equal(played.at(-1)[0].name, 'clip.mp3');
+    config.providers.disabled.add('upload');
+    config.providers.disabled.add('streamdeck');
+    try {
+        await assert.rejects(play('', { file: { name: 'clip.mp3' } }), (e) => e.errorCode === 'PROVIDER_DISABLED' && e.message === 'File uploads');
+        await assert.rejects(play('https://example.com/a.streamdeckaudio'), (e) => e.errorCode === 'PROVIDER_DISABLED');
+    } finally {
+        config.providers.disabled.delete('upload');
+        config.providers.disabled.delete('streamdeck');
+    }
+});

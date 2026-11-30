@@ -6,6 +6,8 @@ const fsp = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
+const { PassThrough } = require('stream');
+const { once } = require('events');
 const config = require('../config');
 const ytdlp = require('./ytdlp');
 const log = require('../core/logger').createLogger('relay');
@@ -75,12 +77,13 @@ class StreamRelay {
     /**
      * Register a stream. `info`: a full yt-dlp info dict (its chosen format is downloaded).
      * `url`: any media URL yt-dlp can download (direct files, HLS, SoundCloud CDN links).
+     * `stream`: `(signal) => Readable | AsyncIterable` for sources yt-dlp can't read, piped as is.
      * Returns the local URL to give to ffmpeg.
      */
-    async register({ info = null, url = null, proxy = null }) {
+    async register({ info = null, url = null, proxy = null, stream = null }) {
         await this.start();
         const id = crypto.randomBytes(12).toString('hex');
-        const entry = { proxy, url, infoFile: null, format: null, timer: null, pending: null };
+        const entry = { proxy, url, stream, infoFile: null, format: null, timer: null, pending: null };
         if (info) {
             entry.infoFile = path.join(this.dir, `${id}.json`);
             entry.format = info.format_id || 'bestaudio/best';
@@ -156,10 +159,10 @@ class StreamRelay {
             };
 
             const startTimer = setTimeout(() => settle(new Error(`No audio received within ${Math.round(timeoutMs / 1000)}s`)), timeoutMs);
-            download.child.stdout.on('data', pending.collect = (chunk) => {
+            download.stdout.on('data', pending.collect = (chunk) => {
                 pending.chunks.push(chunk);
                 pending.size += chunk.length;
-                if (pending.size > 8 * 1024 * 1024) download.child.stdout.pause();
+                if (pending.size > 8 * 1024 * 1024) download.stdout.pause();
                 settle(null);
             });
             download.done.then((error) => {
@@ -178,9 +181,31 @@ class StreamRelay {
     }
 
     /**
-     * Spawn yt-dlp for an entry. `done` resolves with an Error on failure, null on success.
+     * Start yt-dlp (or the entry's own stream) for an entry. `done` resolves with an Error on failure, null on success.
      */
     #download(id, entry) {
+        if (entry.stream) {
+            const stdout = new PassThrough();
+            const controller = new AbortController();
+            const done = (async () => {
+                try {
+                    for await (const chunk of await entry.stream(controller.signal)) {
+                        if (!stdout.write(chunk)) await once(stdout, 'drain', { signal: controller.signal });
+                    }
+                    this.errors.delete(id);
+                    return null;
+                } catch (error) {
+                    if (controller.signal.aborted) return null;
+                    const failure = new Error(error.message);
+                    this.errors.set(id, failure);
+                    log.warn(`Download failed: ${failure.message}`);
+                    return failure;
+                } finally {
+                    stdout.end();
+                }
+            })();
+            return { stdout, done, kill: () => controller.abort() };
+        }
         const child = this.spawn(this.binary, this.args(entry), { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
         let stderr = '';
         let received = false;
@@ -207,7 +232,7 @@ class StreamRelay {
         const kill = () => {
             if (child.exitCode === null && !child.killed) child.kill('SIGKILL');
         };
-        return { child, done, kill };
+        return { stdout: child.stdout, done, kill };
     }
 
     #handle(req, res) {
@@ -227,13 +252,13 @@ class StreamRelay {
         if (pending) {
             clearTimeout(pending.holdTimer);
             download = pending.download;
-            download.child.stdout.off('data', pending.collect);
+            download.stdout.off('data', pending.collect);
             for (const chunk of pending.chunks) res.write(chunk);
             // pipe() resumes the stream if it was paused at the buffer limit.
         } else {
             download = this.#download(id, entry);
         }
-        download.child.stdout.pipe(res);
+        download.stdout.pipe(res);
         res.on('close', download.kill);
         download.done.then(() => res.end());
     }

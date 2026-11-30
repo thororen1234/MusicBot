@@ -3,6 +3,7 @@
 const { TTLCache } = require('../core/cache');
 
 const cache = new TTLCache({ ttlMs: 10 * 60_000, maxSize: 2000 });
+const tidalCache = new TTLCache({ ttlMs: 10 * 60_000, maxSize: 2000 });
 
 /**
  * YouTube search suggestions for /play autocomplete. Autocomplete must answer within 3 seconds,
@@ -23,10 +24,20 @@ async function suggestions(query, { timeoutMs = 1500 } = {}) {
 }
 
 /**
- * Autocomplete choices: the typed text first, then suggestions.
+ * Autocomplete choices: Tidal tracks when Tidal is configured, else the typed text first, then suggestions.
  */
-async function choices(query) {
+async function choices(query, tidal = null) {
     const value = String(query || '').trim();
+    if (tidal?.configured) {
+        if (!value || /^(?:https?:\/\/|www\.)/i.test(value) || /^[\w-]+(?:\.[\w-]+)+(?:\/|$)/i.test(value)) return [];
+        return tidalCache.wrap(value.toLowerCase(), async () => {
+            const songs = await Promise.race([
+                tidal.search(value.slice(0, 100), 25),
+                new Promise((resolve, reject) => setTimeout(() => reject(new Error('Tidal search timed out')), 2000).unref()),
+            ]);
+            return songs.map((song) => ({ name: [song.name, song.uploader?.name].filter(Boolean).join(' - ').slice(0, 100), value: song.url.slice(0, 100) }));
+        }).catch(() => []);
+    }
     // Links and long text are submitted exactly as typed; a choice would truncate them to 100 characters.
     if (!value || value.length > 100 || /^https?:\/\//i.test(value)) return [];
     const items = await suggestions(value);

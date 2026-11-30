@@ -30,7 +30,7 @@ test('errors map to helpful translation keys', () => {
     for (const [error, key] of cases) assert.equal(errorKey(error), key, String(error?.message));
     const en = require('../languages/en.json');
     const lookup = (key) => key.split('.').reduce((node, part) => node?.[part], en);
-    for (const code of ['TIDAL_AUTH_FAILED', 'TIDAL_NOT_FOUND', 'TIDAL_FAILED', 'SONGLINK_INVALID_KEY', 'SONGLINK_NOT_FOUND', 'SONGLINK_ALBUM_UNSUPPORTED', 'SONGLINK_PLATFORM_UNAVAILABLE', 'SONGLINK_FAILED', 'PROVIDER_DISABLED', 'NSFW_SOURCE']) {
+    for (const code of ['TIDAL_AUTH_FAILED', 'TIDAL_NOT_FOUND', 'TIDAL_FAILED', 'SONGLINK_INVALID_KEY', 'SONGLINK_NOT_FOUND', 'SONGLINK_ALBUM_UNSUPPORTED', 'SONGLINK_PLATFORM_UNAVAILABLE', 'SONGLINK_FAILED', 'PROVIDER_DISABLED', 'NSFW_SOURCE', 'TIDAL_NOT_CONFIGURED', 'TTS_EMPTY', 'TTS_TOO_LONG', 'UPLOAD_TOO_LARGE', 'UPLOAD_UNSUPPORTED']) {
         assert.equal(typeof lookup(errorKey(new DisTubeError(code, 'x'))), 'string', code);
     }
 });
@@ -78,4 +78,22 @@ test('autocomplete: links and long text get no choices, suggestions are deduplic
     assert.deepEqual(choices.map((c) => c.value), ['tarkan', 'Tarkan şımarık', 'tarkan kuzu kuzu']);
     t.mock.method(globalThis, 'fetch', async () => { throw new Error('offline'); });
     assert.deepEqual((await suggest.choices('offline query')).map((c) => c.value), ['offline query']);
+});
+
+test('autocomplete: Tidal tracks when Tidal is configured, nothing for links or errors', async () => {
+    const searched = [];
+    const tidal = {
+        configured: true,
+        search: async (query, limit) => {
+            searched.push([query, limit]);
+            if (query === 'broken') throw new Error('offline');
+            return [{ name: 'One More Time', uploader: { name: 'Daft Punk' }, url: 'https://tidal.com/browse/track/1' }];
+        },
+    };
+    assert.deepEqual(await suggest.choices('daft punk', tidal), [{ name: 'One More Time - Daft Punk', value: 'https://tidal.com/browse/track/1' }]);
+    assert.deepEqual(await suggest.choices('Daft Punk', tidal), [{ name: 'One More Time - Daft Punk', value: 'https://tidal.com/browse/track/1' }]);
+    assert.deepEqual(await suggest.choices('www.youtube.com/watch', tidal), []);
+    assert.deepEqual(await suggest.choices('youtu.be/x', tidal), []);
+    assert.deepEqual(await suggest.choices('broken', tidal), []);
+    assert.deepEqual(searched, [['daft punk', 25], ['broken', 25]]);
 });

@@ -5,6 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Playlist, Song } = require('distube');
 const { YouTubePlugin, GenericPlugin, RelayedSoundCloudPlugin, parseYouTubeUrl, youtubeInfo, streamTtl } = require('../src/music/plugins');
+const { TtsPlugin, StreamDeckPlugin, UploadPlugin } = require('../src/music/extras');
 
 const VIDEO = 'dQw4w9WgXcQ';
 const streamUrl = (id) => `https://rr1.googlevideo.com/videoplayback?id=${id}&expire=${Math.floor(Date.now() / 1000) + 6 * 3600}`;
@@ -286,4 +287,82 @@ test('SoundCloud profiles go to yt-dlp, previews are skipped in search and play 
     plugin.soundcloud.util.resolveTrack = async () => ({ title: 'Song', policy: 'ALLOW', media: { transcodings: [{ snipped: false }] } });
     await plugin.getStreamURL(scSong(200));
     assert.equal(relay.registered[1].url, 'https://cf-media.sndcdn.com/x');
+});
+
+test('SoundCloud previews play an exact Tidal match when Tidal is the chosen source', async () => {
+    const relay = fakeRelay();
+    const plugin = new RelayedSoundCloudPlugin({ relay });
+    plugin.soundcloud.util = { resolveTrack: async () => ({ title: 'Song', policy: 'SNIP', publisher_metadata: { artist: 'Artist' }, media: { transcodings: [] } }) };
+    const streamed = [];
+    plugin.tidal = {
+        configured: true,
+        search: async () => [{ name: 'Song (Remix)', uploader: { name: 'Artist' } }, { name: 'Song', uploader: { name: 'Artist' }, duration: 240 }],
+        getStreamURL: async (match) => { streamed.push(match); return 'http://127.0.0.1:1/tidal'; },
+    };
+    plugin.youtube = { searchInfo: async () => assert.fail('YouTube is not needed') };
+    const preview = new Song({ plugin, source: 'soundcloud', playFromSource: true, id: '1', name: 'Song', url: 'https://soundcloud.com/a/song', duration: 30 }, { metadata: { source: 'tidal' } });
+    assert.equal(await plugin.getStreamURL(preview), 'http://127.0.0.1:1/tidal');
+    assert.equal(streamed[0].name, 'Song');
+    assert.equal(preview.duration, 240);
+});
+
+test('TTS queries build Flowery and Google TTS songs streamed through the relay', async (t) => {
+    const relay = fakeRelay();
+    const plugin = new TtsPlugin({ relay });
+    assert.equal(plugin.validate('tts:hi'), true);
+    assert.equal(plugin.validate('Speak:hi'), true);
+    assert.equal(plugin.validate('https://example.com'), false);
+
+    const flowery = await plugin.resolve('ftts://Hello%20world?voice=Emma&speed=2', { member: fakeMember() });
+    const params = new URL(flowery.url).searchParams;
+    assert.equal(flowery.name, 'Hello world');
+    assert.equal(flowery.uploader.name, 'Flowery TTS');
+    assert.equal(params.get('text'), 'Hello world');
+    assert.equal(params.get('voice'), 'Emma');
+    assert.equal(params.get('speed'), '2');
+    assert.equal(params.get('audio_format'), 'mp3');
+    assert.equal(new URL((await plugin.resolve('tts: hi there')).url).searchParams.get('voice'), 'Andrew');
+
+    const speech = await plugin.resolve('speak:Good morning');
+    assert.equal(speech.name, 'Speaking Good morning');
+    assert.equal(new URL(speech.url).searchParams.get('tl'), 'en-AU');
+
+    await assert.rejects(plugin.resolve('tts:  '), (e) => e.errorCode === 'TTS_EMPTY');
+    await assert.rejects(plugin.resolve(`speak:${'x'.repeat(201)}`), (e) => e.errorCode === 'TTS_TOO_LONG');
+
+    const fetched = [];
+    t.mock.method(globalThis, 'fetch', async (url, options) => {
+        fetched.push([url, options.headers['User-Agent']]);
+        return new Response('mp3');
+    });
+    await plugin.getStreamURL(speech);
+    const chunks = [];
+    for await (const chunk of await relay.registered[0].stream(new AbortController().signal)) chunks.push(chunk);
+    assert.equal(Buffer.concat(chunks).toString(), 'mp3');
+    assert.equal(fetched[0][0], speech.url);
+    assert.match(fetched[0][1], /Mozilla/);
+});
+
+test('Stream Deck audio is XOR decoded; uploads are checked for size and type', async (t) => {
+    const relay = fakeRelay();
+    const deck = new StreamDeckPlugin({ relay });
+    assert.equal(deck.validate('https://example.com/Air%20Horn.streamdeckaudio'), true);
+    assert.equal(deck.validate('https://example.com/a.mp3'), false);
+    const song = await deck.resolve('https://example.com/Airhorn.streamdeckaudio');
+    assert.equal(song.name, 'Airhorn');
+    t.mock.method(globalThis, 'fetch', async () => new Response(Buffer.from([0x52 ^ 0x5e, 0x49 ^ 0x5e])));
+    await deck.getStreamURL(song);
+    const chunks = [];
+    for await (const chunk of relay.registered[0].stream(new AbortController().signal)) chunks.push(chunk);
+    assert.equal(Buffer.concat(chunks).toString(), 'RI');
+
+    const upload = new UploadPlugin({ relay });
+    assert.equal(upload.validate('https://cdn.discordapp.com/x.mp3'), false);
+    const file = { id: '9', name: 'My Song.flac', url: 'https://cdn.discordapp.com/attachments/1/2/My_Song.flac', size: 1000, contentType: 'audio/flac' };
+    const uploaded = await upload.resolve(file);
+    assert.equal(uploaded.name, 'My Song');
+    assert.equal(uploaded.source, 'upload');
+    assert.equal((await upload.resolve({ ...file, name: 'clip.bin', contentType: 'video/mp4' })).name, 'clip');
+    await assert.rejects(upload.resolve({ ...file, size: 26 * 1024 * 1024 }), (e) => e.errorCode === 'UPLOAD_TOO_LARGE');
+    await assert.rejects(upload.resolve({ ...file, name: 'notes.txt', contentType: 'text/plain' }), (e) => e.errorCode === 'UPLOAD_UNSUPPORTED');
 });

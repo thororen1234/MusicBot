@@ -12,6 +12,8 @@ const { TidalPlugin } = require('./tidal');
 const { SongLinkPlugin } = require('./songlink');
 const { AppleMusicPlugin } = require('./applemusic');
 const { DeezerPlugin } = require('./deezer');
+const { TtsPlugin, StreamDeckPlugin, UploadPlugin } = require('./extras');
+const { isExactQueryMatch } = require('./match');
 const { providerOf, aliasQuery, NSFW_PROVIDERS } = require('./providers');
 const { getRelay } = require('./relay');
 const { SessionStore } = require('./session');
@@ -60,15 +62,19 @@ class MusicManager {
             ? { api: { clientId: config.spotify.clientId, clientSecret: config.spotify.clientSecret } }
             : {});
         this.tidal = new TidalPlugin({ relay: this.relay });
+        this.soundcloud.tidal = this.tidal;
         this.songlink = new SongLinkPlugin({ youtube: this.youtube, tidal: this.tidal, spotify: this.spotify });
         this.applemusic = new AppleMusicPlugin();
         this.deezer = new DeezerPlugin();
         this.direct = new RelayedDirectLinkPlugin({ relay: this.relay });
+        this.streamdeck = new StreamDeckPlugin({ relay: this.relay });
+        this.tts = new TtsPlugin({ relay: this.relay });
+        this.upload = new UploadPlugin({ relay: this.relay });
         this.generic = new GenericPlugin({ relay: this.relay });
 
         this.distube = new DisTube(client, {
             // Order matters: extractors handle text searches in order (Tidal only for source tidal, then YouTube); SongLink before the services it converts; the generic yt-dlp plugin must be last.
-            plugins: [this.songlink, this.tidal, this.youtube, this.applemusic, this.deezer, this.spotify, this.soundcloud, this.direct, this.generic],
+            plugins: [this.songlink, this.tidal, this.youtube, this.applemusic, this.deezer, this.spotify, this.soundcloud, this.direct, this.streamdeck, this.tts, this.upload, this.generic],
             savePreviousSongs: true,
             emitAddSongWhenCreatingQueue: false,
             emitAddListWhenCreatingQueue: false,
@@ -88,6 +94,9 @@ class MusicManager {
             deezer: this.deezer,
             soundcloud: this.soundcloud,
             direct: this.direct,
+            streamdeck: this.streamdeck,
+            tts: this.tts,
+            upload: this.upload,
             generic: this.generic,
         });
 
@@ -155,22 +164,36 @@ class MusicManager {
      * Resolve a query/URL and add it to the queue. Joining the voice channel and resolving the
      * song run in parallel, so the first song starts as early as possible.
      */
-    async play({ voiceChannel, textChannel, member, query, position = 0, onQueued = null }) {
+    async play({ voiceChannel, textChannel, member, query, file = null, source = config.bot.defaultSource, position = 0, onQueued = null }) {
         const guildId = voiceChannel.guild.id;
         if (this.#remaining(guildId) <= 0) throw this.#queueFull();
         query = aliasQuery(query);
-        const provider = providerOf(query);
-        if (provider && !config.providers.isEnabled(provider)) throw new DisTubeError('PROVIDER_DISABLED', config.providers.displayName(provider));
+        const provider = file ? 'upload' : providerOf(query);
+        const search = !file && provider === 'youtube' && !/^https?:\/\//i.test(query);
+        if (!file && source !== 'youtube' && !config.providers.isEnabled(source)) throw new DisTubeError('PROVIDER_DISABLED', config.providers.displayName(source));
+        if (!file && source === 'tidal' && !this.tidal.configured) throw new DisTubeError('TIDAL_NOT_CONFIGURED', 'Tidal is not configured');
+        if (provider && !(search && source !== 'youtube') && !config.providers.isEnabled(provider)) throw new DisTubeError('PROVIDER_DISABLED', config.providers.displayName(provider));
         if (NSFW_PROVIDERS.has(provider) && !isNsfwChannel(this.getQueue(guildId)?.textChannel || textChannel)) throw new DisTubeError('NSFW_SOURCE', `${provider} needs an age-restricted channel`);
 
         const requestedAt = Date.now();
-        const metadata = { requesterId: member.id, guildId };
+        const metadata = { requesterId: member.id, guildId, source };
         const existing = this.getQueue(guildId);
         const joining = existing ? null : this.distube.voices.join(voiceChannel).then(() => null, (error) => error);
 
         let resolved;
         try {
-            resolved = await (query.startsWith('phsearch1:') ? this.generic.resolve(query, { member, metadata }) : this.distube.handler.resolve(query, { member, metadata }));
+            if (search && source === 'tidal') {
+                const songs = await this.tidal.search(query, 5, { member, metadata }).catch((error) => {
+                    log.warn(`Tidal search failed for "${query}": ${error.message}`);
+                    return [];
+                });
+                resolved = songs.find((song) => isExactQueryMatch(query, { title: song.name, artist: song.uploader.name })) || songs[0];
+            } else if (search && source === 'soundcloud') {
+                resolved = await this.soundcloud.searchSong(query, { member, metadata }).catch((error) => log.warn(`SoundCloud search failed for "${query}": ${error.message}`));
+            }
+            if (!resolved && search && !config.providers.isEnabled('youtube')) throw new DisTubeError('PROVIDER_DISABLED', config.providers.displayName('youtube'));
+            const plugin = file ? this.upload : query.startsWith('phsearch1:') ? this.generic : this.tts.validate(query) ? this.tts : null;
+            resolved ??= await (plugin ? plugin.resolve(file || query, { member, metadata }) : this.distube.handler.resolve(query, { member, metadata }));
         } catch (error) {
             if (joining && !(await joining) && !this.getQueue(guildId)) this.#scheduleLeave(guildId);
             throw error;
@@ -453,7 +476,7 @@ class MusicManager {
         let task = null;
         if (next.stream.playFromSource) {
             if (!next.stream.url && typeof next.plugin?.prefetch === 'function') task = next.plugin.prefetch(next);
-        } else if (!next.stream.song && typeof next.plugin?.createSearchQuery === 'function') {
+        } else if (!next.stream.song && typeof next.plugin?.createSearchQuery === 'function' && !(next.metadata?.source === 'tidal' && this.tidal.configured)) {
             task = this.youtube.prefetchQuery(next.plugin.createSearchQuery(next), queue.id);
         }
         task?.catch((error) => log.debug(`Prefetch failed for ${next.name}: ${error.message}`));

@@ -58,6 +58,10 @@ test('queries map to provider ids, aliases are rewritten', () => {
         ['phsearch1:x', 'pornhub'],
         ['https://example.com/a.mp3', 'direct'],
         ['https://bandcamp.com/x', null],
+        ['ftts://Hello%20world?voice=Emma', 'flowerytts'],
+        ['tts:hello', 'flowerytts'],
+        ['speak:hello', 'speechtts'],
+        ['https://example.com/sounds/Airhorn.streamdeckaudio', 'streamdeck'],
     ];
     for (const [query, id] of cases) assert.equal(providerOf(query), id, query);
     assert.equal(aliasQuery('ocr01234'), 'https://ocremix.org/remix/OCR01234');

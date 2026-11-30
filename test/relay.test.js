@@ -122,3 +122,20 @@ test('each process uses its own relay folder; old streams are evicted beyond the
         relay.close();
     }
 });
+
+test('stream entries are served without yt-dlp, and a failing stream fails warm()', async () => {
+    const spawned = [];
+    const relay = new StreamRelay({ dir: path.join(process.env.DATA_DIR, `relay-${Math.random()}`), spawnImpl: (...args) => spawned.push(args) });
+    try {
+        const url = await relay.register({ stream: async function* () { yield Buffer.from('abc'); yield Buffer.from('de'); } });
+        await relay.warm(url);
+        assert.deepEqual(await fetchBytes(url), { status: 200, size: 5 });
+        assert.deepEqual(await fetchBytes(url), { status: 200, size: 5 }, 'played again without warm()');
+        const broken = await relay.register({ stream: async () => { throw new Error('HTTP 403'); } });
+        await assert.rejects(relay.warm(broken), /HTTP 403/);
+        assert.match(relay.errorFor(broken).message, /HTTP 403/);
+        assert.equal(spawned.length, 0);
+    } finally {
+        relay.close();
+    }
+});

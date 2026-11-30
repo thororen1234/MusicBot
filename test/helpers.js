@@ -6,6 +6,12 @@ const fs = require('node:fs');
 
 // Isolated data dir for every test process.
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'musicbot-test-'));
+// Keys from the owner's .env stay blank so tests never reach their Tidal, SongLink or other services.
+const envFile = path.join(__dirname, '..', '.env');
+for (const line of fs.existsSync(envFile) ? fs.readFileSync(envFile, 'utf8').split(/\r?\n/) : []) {
+    const key = line.match(/^\s*([A-Za-z_][\w.]*)\s*=/)?.[1];
+    if (key && process.env[key] === undefined) process.env[key] = '';
+}
 
 const { Song } = require('distube');
 

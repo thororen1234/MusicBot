@@ -132,6 +132,7 @@ test('lyrics view splits long lyrics into valid pages', () => {
 test('search, help, language, notice and ended views are valid', () => {
     const results = Array.from({ length: 10 }, (_, i) => makeSong(i, { name: 'n'.repeat(300) }));
     validate(views.searchView(t, { query: 'q'.repeat(300), results, token: 'deadbeef' }));
+    assert.match(JSON.stringify(views.searchView(t, { query: 'q', results: [makeSong(1, { source: 'tidal' })], token: 'deadbeef' })), /Tidal · Artist 1/);
     const commands = Array.from({ length: 22 }, (_, i) => ({ name: `cmd${i}`, id: '123456789012345678', description: 'd'.repeat(100) }));
     validate(views.helpView(t, { commands, stats: { servers: 1, active: 0, uptime: '1m', ping: 50 } }));
     validate(views.languageView(t, { languages: i18n.list(), current: 'tr' }));

@@ -34,6 +34,7 @@ class SessionStore {
             uploader: { name: song.uploader?.name, url: song.uploader?.url },
             ageRestricted: Boolean(song.ageRestricted),
             requesterId: song.metadata?.requesterId || null,
+            preferredSource: song.metadata?.source || null,
             autoplay: Boolean(song.member?.user?.bot),
         };
     }
@@ -94,7 +95,7 @@ class SessionStore {
                     thumbnail: item.thumbnail,
                     uploader: item.uploader,
                     ageRestricted: item.ageRestricted,
-                }, { member: member || undefined, metadata: { requesterId: item.requesterId, guildId: guild.id } });
+                }, { member: member || undefined, metadata: { requesterId: item.requesterId, guildId: guild.id, source: item.preferredSource } });
             });
     }
 

@@ -250,7 +250,7 @@ function lyricsView(t, { title, artist, lyrics, source, token, page = 0 }) {
 function searchView(t, { query, results, token }) {
     const c = container();
     const lines = results.map((song, index) =>
-        `\`${index + 1}.\` ${link(song.name, song.url, 70)}\n-# ${[song.uploader?.name ? escapeMarkdown(truncate(song.uploader.name, 40)) : null, song.isLive ? t('ui.live') : formatDuration(song.duration)].filter(Boolean).join(' · ')}`);
+        `\`${index + 1}.\` ${link(song.name, song.url, 70)}\n-# ${[song.source && song.source !== 'youtube' ? config.providers.displayName(song.source) : null, song.uploader?.name ? escapeMarkdown(truncate(song.uploader.name, 40)) : null, song.isLive ? t('ui.live') : formatDuration(song.duration)].filter(Boolean).join(' · ')}`);
     c.addTextDisplayComponents(text(`### ${t('commands.search.title', { query: escapeMarkdown(truncate(query, 80)) })}\n${lines.join('\n')}`));
     c.addSeparatorComponents(separator());
     c.addActionRowComponents(row(new StringSelectMenuBuilder()

@@ -143,7 +143,7 @@ async function handleSearchPick(interaction, ctx) {
         return interaction.update(asUpdate(views.notice(t('buttonhandler.search_expired'))));
     }
     await interaction.deferUpdate();
-    return playFromInteraction(interaction, ctx, song.url);
+    return playFromInteraction(interaction, ctx, song.url, { source: entry.source });
 }
 
 async function handleLanguage(interaction, { t, manager }) {

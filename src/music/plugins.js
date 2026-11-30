@@ -7,6 +7,7 @@ const config = require('../config');
 const ytdlp = require('./ytdlp');
 const { getRelay } = require('./relay');
 const { TTLCache } = require('../core/cache');
+const { isExactTrackMatch } = require('./match');
 const log = require('../core/logger').createLogger('extractor');
 
 const AUDIO_FORMAT = 'bestaudio[acodec=opus]/bestaudio/best';
@@ -401,8 +402,19 @@ class RelayedSoundCloudPlugin extends SoundCloudPlugin {
     async getStreamURL(song) {
         const track = await this.soundcloud.util.resolveTrack(song.url);
         const transcodings = track.media?.transcodings || [];
-        if (this.youtube && config.providers.isEnabled('youtube') && (track.policy === 'SNIP' || (transcodings.length && transcodings.every((transcoding) => transcoding.snipped)))) {
-            const query = [track.title || song.name, track.publisher_metadata?.artist || track.user?.username || song.uploader?.name].filter(Boolean).join(' ');
+        const preview = track.policy === 'SNIP' || (transcodings.length && transcodings.every((transcoding) => transcoding.snipped));
+        const target = { title: track.title || song.name, artist: track.publisher_metadata?.artist || track.user?.username || song.uploader?.name };
+        if (preview && song.metadata?.source === 'tidal' && this.tidal?.configured) {
+            const songs = await this.tidal.search([target.title, target.artist].filter(Boolean).join(' '), 5, { metadata: song.metadata })
+                .catch((error) => log.warn(`Tidal search for SoundCloud preview "${target.title}" failed: ${error.message}`));
+            const match = songs?.find((candidate) => isExactTrackMatch(target, { title: candidate.name, artist: candidate.uploader.name }));
+            if (match) {
+                song.duration = match.duration || song.duration;
+                return this.tidal.getStreamURL(match);
+            }
+        }
+        if (this.youtube && config.providers.isEnabled('youtube') && preview) {
+            const query = [target.title, target.artist].filter(Boolean).join(' ');
             const info = await this.youtube.searchInfo(query, guildIdOf(song)).catch((error) => log.warn(`YouTube search for SoundCloud preview "${query}" failed: ${error.message}`));
             if (info) {
                 song.duration = Number(info.duration) || song.duration;

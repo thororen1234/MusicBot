@@ -123,6 +123,7 @@
     "nsfw_only": "This source can only be used in an age-restricted channel."
   },
   "tidal": {
+    "not_configured": "Tidal playback isn't set up on this bot.",
     "auth_failed": "Couldn't log in to the Tidal server, check `TIDAL_SUBSONIC_USER` / `TIDAL_SUBSONIC_PASSWORD`.",
     "not_found": "Couldn't find that on Tidal.",
     "failed": "Couldn't reach Tidal right now, try again later."
@@ -161,5 +162,15 @@
     "invalid_position": "There is no song at position {position}.",
     "invite": "Invite",
     "fallback_soundcloud": "YouTube did not work for this song, so it is playing from SoundCloud."
+  },
+  "tts": {
+    "empty": "Add the text to speak after the prefix, like `tts:Hello` or `speak:Hello`.",
+    "too_long": "That text is too long: Flowery TTS takes up to 2048 characters, Google TTS up to 200."
+  },
+  "uploads": {
+    "need_query": "Give a song or link, or attach an audio or video file.",
+    "not_both": "Give either a song or link, or a file, not both.",
+    "too_large": "Uploads must be {max} MB or smaller.",
+    "unsupported": "Unsupported file type, attach an audio or video file."
   }
 }
