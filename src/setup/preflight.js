@@ -77,9 +77,9 @@ function canWrite(dir) {
     }
 }
 
-function loads(name) {
+function loads(name, from) {
     try {
-        require(name);
+        require(from ? require.resolve(name, { paths: [path.dirname(require.resolve(from))] }) : name);
         return true;
     } catch {
         return false;
@@ -198,7 +198,7 @@ async function run({ fetchImpl = fetch } = {}) {
     }
 
     const voiceProblems = [
-        !loads('@snazzah/davey') && '@snazzah/davey (Discord voice encryption)',
+        !loads('@snazzah/davey', '@discordjs/voice') && '@snazzah/davey (Discord voice encryption)',
         !loads('opusscript') && 'opusscript (audio encoder)',
         !crypto.getCiphers().includes('aes-256-gcm') && 'aes-256-gcm support in Node.js',
     ].filter(Boolean);
