@@ -210,5 +210,16 @@
     "anime": "Anime",
     "lofi": "Lo-Fi",
     "random": "Random"
+  },
+  "prefix": {
+    "subcommand": "Use `{usage}`.",
+    "no_arguments": "`{command}` takes no arguments.",
+    "choice": "`{option}` must be one of: {choices}.",
+    "number": "`{option}` must be a number.",
+    "range": "`{option}` must be between {min} and {max}.",
+    "boolean": "`{option}` must be true or false.",
+    "missing": "Missing `{option}`.",
+    "needs_slash": "This needs the slash command `/{command}`.",
+    "not_allowed": "You don't have permission to use this command."
   }
 }

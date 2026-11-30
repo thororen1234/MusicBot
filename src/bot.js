@@ -6,6 +6,7 @@ const logger = require('./core/logger');
 const { loadCommands } = require('./commands');
 const { MusicManager } = require('./music/manager');
 const { onInteraction } = require('./handlers/interactions');
+const { onMessage } = require('./handlers/prefix');
 const ytdlp = require('./music/ytdlp');
 
 const log = logger.createLogger('bot');
@@ -16,8 +17,8 @@ logger.setDebug(config.debug);
  */
 function createClient() {
     const client = new Client({
-        // Only the intents the bot needs: no privileged intents required.
-        intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates],
+        // MessageContent is privileged: prefix commands need it enabled in the Developer Portal.
+        intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates, ...(config.bot.prefix ? [GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent] : [])],
         presence: { activities: [{ name: config.bot.status, type: ActivityType.Listening }] },
     });
 
@@ -26,6 +27,7 @@ function createClient() {
     client.music = new MusicManager(client);
 
     client.on(Events.InteractionCreate, onInteraction);
+    client.on(Events.MessageCreate, (message) => onMessage(message).catch((error) => log.warn('Prefix command failed:', error.message)));
     client.on(Events.VoiceStateUpdate, (oldState, newState) => {
         client.music.handleVoiceStateUpdate(oldState, newState).catch((error) => log.warn('Voice state handling failed:', error.message));
     });
@@ -93,7 +95,10 @@ async function start() {
         exit(1);
     });
 
-    await client.login(config.discord.token);
+    await client.login(config.discord.token).catch((error) => {
+        if (/disallowed intents/i.test(error.message) && config.bot.prefix) log.error('Enable the Message Content intent in the Discord Developer Portal, or set PREFIX= to turn off prefix commands.');
+        throw error;
+    });
     return client;
 }
 

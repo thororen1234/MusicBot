@@ -148,7 +148,8 @@ async function handleSearchPick(interaction, ctx) {
     const token = interaction.customId.slice(ID.search.length);
     const entry = searches.get(token);
     const song = entry?.results[Number(interaction.values[0])];
-    if (!entry || entry.userId !== interaction.user.id || !song) {
+    if (entry && entry.userId !== interaction.user.id) return say(interaction, t('buttonhandler.search_expired'));
+    if (!entry || !song) {
         return interaction.update(asUpdate(views.notice(t('buttonhandler.search_expired'))));
     }
     await interaction.deferUpdate();
