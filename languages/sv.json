@@ -144,6 +144,7 @@
     "removed": "**{title}** togs bort från kön.",
     "moved": "**{title}** flyttades till plats {position}.",
     "invalid_position": "Det finns ingen låt på plats {position}.",
+    "not_in_queue": "**{title}** finns inte i kön.",
     "invite": "Bjud in",
     "fallback_soundcloud": "YouTube fungerade inte för den här låten, så den spelas från SoundCloud."
   }

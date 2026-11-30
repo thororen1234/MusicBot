@@ -144,6 +144,7 @@
     "removed": "Usunięto **{title}** z kolejki.",
     "moved": "Przeniesiono **{title}** na pozycję {position}.",
     "invalid_position": "Na pozycji {position} nie ma piosenki.",
+    "not_in_queue": "**{title}** nie ma w kolejce.",
     "invite": "Zaproś",
     "fallback_soundcloud": "YouTube nie zadziałał dla tej piosenki, więc jest odtwarzana z SoundCloud."
   }

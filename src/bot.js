@@ -7,6 +7,7 @@ const { loadCommands } = require('./commands');
 const { MusicManager } = require('./music/manager');
 const { onInteraction } = require('./handlers/interactions');
 const { onMessage } = require('./handlers/prefix');
+const { onVoiceState } = require('./handlers/voice');
 const ytdlp = require('./music/ytdlp');
 
 const log = logger.createLogger('bot');
@@ -31,6 +32,7 @@ function createClient() {
     client.on(Events.VoiceStateUpdate, (oldState, newState) => {
         client.music.handleVoiceStateUpdate(oldState, newState).catch((error) => log.warn('Voice state handling failed:', error.message));
     });
+    if (config.voice.enabled) client.on(Events.VoiceStateUpdate, onVoiceState);
     client.on(Events.Error, (error) => log.error('Client error:', error));
     client.on(Events.Warn, (message) => log.warn(message));
 

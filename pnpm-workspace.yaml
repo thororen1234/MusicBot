@@ -1,2 +1,4 @@
 allowBuilds:
   ffmpeg-static: true
+  onnxruntime-node: false
+  protobufjs: false

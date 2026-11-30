@@ -144,6 +144,7 @@
     "removed": "**{title}** kuyruktan kaldırıldı.",
     "moved": "**{title}** {position}. sıraya taşındı.",
     "invalid_position": "{position}. sırada şarkı yok.",
+    "not_in_queue": "**{title}** kuyrukta yok.",
     "invite": "Davet Et",
     "fallback_soundcloud": "YouTube bu şarkı için çalışmadı, bu yüzden SoundCloud üzerinden çalınıyor."
   }

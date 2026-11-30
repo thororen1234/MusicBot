@@ -205,6 +205,9 @@ Only `DISCORD_TOKEN` is required. See `.env.example` for the full list with comm
 | `FLOWERY_TTS_VOICE` | `Andrew` | Flowery voice |
 | `FLOWERY_TTS_TRANSLATE` / `FLOWERY_TTS_SILENCE` / `FLOWERY_TTS_SPEED` / `FLOWERY_TTS_AUDIO_FORMAT` | `false` / `0` / `1` / `mp3` | Flowery options (silence in ms, speed 0.5-10) |
 | `GOOGLE_TTS_LANGUAGE` | `en-US` | Language and accent of `speak:` |
+| `VOICE_COMMANDS` | `false` | Listen for spoken commands, see [Voice commands](#voice-commands) |
+| `WAKE_WORD` | bot's username | Name to say before a voice command |
+| `WHISPER_MODEL` | `onnx-community/whisper-base.en` | Whisper model for voice commands. `whisper-tiny.en` is faster, `whisper-small.en` more accurate |
 | `COOKIES_FILE` | | YouTube cookies file, see [the cookies fix](#youtube-sign-in-to-confirm-youre-not-a-bot) |
 | `COOKIES_FROM_BROWSER` | | Read YouTube cookies from a browser on this machine (`chrome`, `firefox`, `edge`, `safari`...) |
 | `YOUTUBE_PO_TOKEN` | | YouTube PO token (advanced) |
@@ -333,6 +336,10 @@ yt-dlp updates itself once a day, which fixes most other YouTube errors.
 The player panel has buttons for the same things. Only people in the bot's voice channel can control the music, and changing a playing queue needs one of: the person who started it, **Manage Server**, or the DJ role (`DJ_ROLE_ID`, or any role with "dj" in its name). When everyone leaves, the music pauses; it continues when someone comes back.
 
 Every command also works with the `!!` prefix (change it with `PREFIX`, leave it blank to turn prefix commands off). The text after the command fills its main option, `name:value` sets the others, and an attached file goes to `/play`'s file option: `!!play never gonna give you up source:soundcloud`, `!!volume 50`, `!!loop song`, `!!playlist load chill`. Replies that would be private are public, and `!!volume` without a level needs `/volume` for the dialog. Permission overrides set in Server Settings > Integrations do not apply to prefix commands.
+
+### Voice commands
+
+With `VOICE_COMMANDS=true` the bot listens in its voice channel and transcribes speech on your machine with Whisper (no API or key, the model downloads on first use). Say the wake word, then a command: "hey 7Box play never gonna give you up", "hey 7Box change the volume to 50", "hey 7Box skip to american pie", "hey 7Box remove bohemian rhapsody from the queue", "hey 7Box go back", "hey 7Box loop this song", "hey 7Box what's playing". "Stop" pauses instead of leaving. Other commands without options work by name. The bot has to be in the channel already, and replies go to the panel's channel.
 
 ### Autoplay
 

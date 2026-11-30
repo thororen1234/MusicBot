@@ -84,7 +84,10 @@ async function onMessage(message) {
     const [name] = body.split(/\s+/, 1);
     const command = name && message.client.commands.get(name.toLowerCase());
     if (!command) return;
+    await runCommand(message, command, body.slice(name.length).trim());
+}
 
+async function runCommand(message, command, args) {
     const t = i18n.forInteraction(message);
     let reply = null;
     const interaction = {
@@ -119,14 +122,14 @@ async function onMessage(message) {
     try {
         const required = command.data.default_member_permissions;
         if (required && !interaction.memberPermissions?.has(BigInt(required))) return await say(interaction, t('prefix.not_allowed'));
-        interaction.options = parseOptions(command, body.slice(name.length).trim(), message.attachments.values(), t);
+        interaction.options = parseOptions(command, args, message.attachments.values(), t);
         if (interaction.options.error) return await say(interaction, interaction.options.error);
         await command.execute(interaction, { client: message.client, manager: message.client.music, t });
     } catch (error) {
         if (IGNORED_CODES.has(error?.code)) return;
-        log.error(`${prefix}${command.data.name} failed:`, error);
+        log.error(`${command.data.name} failed:`, error);
         await say(interaction, t('buttonhandler.processing_error')).catch(() => undefined);
     }
 }
 
-module.exports = { onMessage, parseOptions };
+module.exports = { onMessage, runCommand, parseOptions };

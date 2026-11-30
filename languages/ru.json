@@ -144,6 +144,7 @@
     "removed": "**{title}** удалена из очереди.",
     "moved": "**{title}** перемещена на позицию {position}.",
     "invalid_position": "На позиции {position} нет песни.",
+    "not_in_queue": "**{title}** нет в очереди.",
     "invite": "Пригласить",
     "fallback_soundcloud": "YouTube не сработал для этой песни, поэтому она воспроизводится из SoundCloud."
   }

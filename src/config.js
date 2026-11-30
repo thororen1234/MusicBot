@@ -97,6 +97,12 @@ const config = {
         language: env('GOOGLE_TTS_LANGUAGE', 'en-AU'),
     },
 
+    voice: {
+        enabled: bool('VOICE_COMMANDS'),
+        model: env('WHISPER_MODEL', 'onnx-community/whisper-base.en'),
+        wakeWord: env('WAKE_WORD'),
+    },
+
     uploads: {
         maxMegabytes: int('MAX_UPLOAD_SIZE_MB', 25, { min: 1 }),
         get maxBytes() {
