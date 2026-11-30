@@ -1,6 +1,7 @@
 'use strict';
 
 const path = require('path');
+const { Worker } = require('worker_threads');
 const { EndBehaviorType } = require('@discordjs/voice');
 const OpusScript = require('opusscript');
 const config = require('../config');
@@ -124,17 +125,27 @@ function onVoiceState(oldState, newState) {
             }
 
             try {
-                transcriber ??= (() => {
-                    const { pipeline, env } = require('@huggingface/transformers');
-                    env.cacheDir = path.join(config.binDir, 'whisper');
-                    return pipeline('automatic-speech-recognition', config.voice.model).catch((error) => {
-                        transcriber = null;
-                        throw error;
+                const run = pending.then(() => new Promise((resolve, reject) => {
+                    if (!transcriber) {
+                        const worker = new Worker(path.join(__dirname, 'whisper.js'), { workerData: { model: config.voice.model, cacheDir: path.join(config.binDir, 'whisper') } });
+                        worker.on('error', (error) => log.warn(`Whisper failed: ${error.message}`));
+                        worker.on('exit', () => {
+                            if (transcriber === worker) transcriber = null;
+                        });
+                        transcriber = worker;
+                    }
+                    const worker = transcriber;
+                    const exit = () => reject(new Error('Whisper stopped'));
+                    worker.once('exit', exit);
+                    worker.once('message', (reply) => {
+                        worker.off('exit', exit);
+                        if (reply.error) reject(new Error(reply.error));
+                        else resolve(reply.text);
                     });
-                })();
-                const run = pending.then(async () => (await transcriber)(audio));
+                    worker.postMessage(audio, [audio.buffer]);
+                }));
                 pending = run.catch(() => undefined);
-                const { text } = await run;
+                const text = await run;
                 const wakeWord = config.voice.wakeWord || client.user.username;
                 const queue = client.music.getQueue(guild.id);
                 const parsed = parseSpeech(text, wakeWord, queue?.songs);
