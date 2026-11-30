@@ -30,11 +30,13 @@ function parseSpeech(text, wakeWord, songs = []) {
             heard += squash(words[end]);
             if (heard !== wake) continue;
             const rest = words.slice(end + 1).join(' ')
-                .replace(/^[\s,.!?]+|[\s,.!?]+$/g, '')
+                .replace(/[,.!?;:]+(?=\s|$)/g, ' ')
+                .replace(/\s+/g, ' ')
+                .trim()
                 .replace(/^(?:please|can you|could you)\s+/i, '')
                 .replace(/,?\s+please$/i, '');
 
-            const jump = rest.match(/^(?:skip|jump|go|fast forward)\s+(?:ahead\s+)?to\s+(.+)/i);
+            const jump = rest.match(/^(?:skip(?:ped|s)?|skit|jump(?:ed|s)?|go|fast forward)\s+(?:ahead\s+)?to\s+(.+)/i);
             const remove = rest.match(/^(?:remove|delete|take|drop)\s+(.+)/i);
             if (jump || remove) {
                 const target = (jump || remove)[1]
@@ -60,17 +62,21 @@ function parseSpeech(text, wakeWord, songs = []) {
             }
 
             if (/^(?:go back|back)\b|\bprevious\b|\blast song\b/i.test(rest)) return { name: 'previous', args: '' };
-            if (/^(?:skip|next)\b|\bnext song\b/i.test(rest)) return { name: 'skip', args: '' };
+            if (/^(?:skip(?:ped|s)?|skit|next)\b|\bnext song\b/i.test(rest)) return { name: 'skip', args: '' };
             if (/^(?:loop|repeat)\b|\bstop (?:looping|repeating)\b/i.test(rest)) {
                 const mode = /\b(?:off|stop)\b/i.test(rest) ? 'off' : /\bqueue\b/i.test(rest) ? 'queue' : /\b(?:song|track|this|it)\b/i.test(rest) ? 'song' : '';
                 return { name: 'loop', args: mode };
             }
-            if (/^(?:pause|stop|hold on)\b/i.test(rest)) return { name: 'pause', args: '' };
-            if (/^(?:resume|unpause|continue|keep playing)\b|^play$/i.test(rest)) return { name: 'resume', args: '' };
+            if (/^(?:pause[ds]?|paws|pose|stop|hold on)\b/i.test(rest)) return { name: 'pause', args: '' };
+            if (/^(?:resume|unpause|continue|keep playing)\b|^(?:play|plays|played|plane|plate|place|pray)$/i.test(rest)) return { name: 'resume', args: '' };
             if (/\bwhat(?:'s| is) (?:playing|this song)\b|\bnow playing\b/i.test(rest)) return { name: 'nowplaying', args: '' };
             if (/^(?:show|what'?s in)\b.*\bqueue\b/i.test(rest)) return { name: 'queue', args: '' };
-            const play = rest.match(/^(?:play|put on|queue up|add)\s+(.+?)(?:\s+to\s+the\s+queue)?$/i);
-            if (play) return { name: 'play', args: play[1] };
+            const play = rest.match(/^(?:play|plays|played|plane|plate|place|pray|put on|queue up|add)\s+(.+?)(?:\s+to\s+the\s+queue)?$/i);
+            if (play) {
+                const when = play[1].match(/^(.+?)\s+(?:(right\s+)?now|next)$/i);
+                if (!when) return { name: 'play', args: play[1] };
+                return { name: 'play', args: `${when[1]} next:true`, now: !/next$/i.test(play[1]) };
+            }
             const volume = /\bvolume\b/i.test(rest) && rest.match(/\b(\d{1,3})\b/);
             if (volume) return { name: 'volume', args: volume[1] };
             const name = squash(rest.split(/\s+/, 1)[0]);
@@ -140,7 +146,7 @@ function onVoiceState(oldState, newState) {
                 if (parsed.missing || (parsed.name === 'pause' && queue?.paused)) {
                     return await channel.send(views.notice(parsed.missing ? t('ui.not_in_queue', { title: parsed.missing }) : t('ui.already_paused'), { ephemeral: false }));
                 }
-                await runCommand({
+                const message = {
                     client,
                     guild,
                     guildId: guild.id,
@@ -149,7 +155,11 @@ function onVoiceState(oldState, newState) {
                     author: member.user,
                     attachments: new Map(),
                     reply: (payload) => channel.send(payload),
-                }, command, parsed.args);
+                };
+                const next = queue?.songs[1];
+                await runCommand(message, command, parsed.args);
+                const after = client.music.getQueue(guild.id);
+                if (parsed.now && queue?.songs.length && after?.songs[1] && after.songs[1] !== next) await runCommand(message, client.commands.get('skip'), '');
             } catch (error) {
                 log.warn(`Voice command failed: ${error.message}`);
             }
