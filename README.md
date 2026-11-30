@@ -170,7 +170,7 @@ FLOWERY_TTS_VOICE=optional_flowery_voice
 | `bot.status` | `.env`/`src/config.js` | Activity text shown as "Listening to ...". |
 | `bot.embedColor` | `.env`/`src/config.js` | Hex color for all embeds. |
 | `bot.supportServer` & `bot.website` | `.env`/`src/config.js` | Populates help links and README badges. |
-| `songlink.apiUrl` & `songlink.apiKey` | `.env`/`src/config.js` | SongLink API (Odesli-compatible) used to convert Spotify, Apple Music, Deezer and Tidal links to YouTube. Defaults to `https://songs.thororen.com`. |
+| `songlink.apiUrl` & `songlink.apiKey` | `.env`/`src/config.js` | SongLink API (Odesli-compatible) used to convert Spotify, Apple Music, Deezer and Tidal links to YouTube. |
 | `tidal.url`, `tidal.username` & `tidal.password` | `.env`/`src/config.js` | Optional [TidalSubsonic](https://github.com/vMohammad24/TidalSubsonic) server login. See [Tidal Playback Setup](#tidal-playback-setup-optional). |
 | `bot.defaultSource` | `.env` (`DEFAULT_SOURCE`) | `youtube` (default), `tidal` or `soundcloud` - the `/play` and `/search` source used when none is picked. |
 | `spotify.clientId` & `spotify.clientSecret` | `.env`/`src/config.js` | Optional fallback for Spotify playlist, album and artist links, which SongLink can't convert to YouTube. |
