@@ -35,7 +35,7 @@ You only need **Node.js**, **pnpm** and a **bot token**: everything else is inst
 
 ### 1. Install Node.js and pnpm
 
-Download and install the **LTS** version from **https://nodejs.org** (version 22.12 or newer), then install pnpm:
+Download and install the **LTS** version from **<https://nodejs.org>** (version 22.12 or newer), then install pnpm:
 
 ```bash
 npm install -g pnpm
@@ -52,7 +52,7 @@ After installing, close and reopen your terminal.
 
 ### 3. Create the Discord bot and get its token
 
-1. Open **https://discord.com/developers/applications** and press **New Application**.
+1. Open **<https://discord.com/developers/applications>** and press **New Application**.
 2. Open the **Bot** page and press **Reset Token**. Copy the token. It is a password: never share it.
 3. On the same page turn on **Message Content Intent** under "Privileged Gateway Intents". Prefix commands (`!!play`) need it. To run without it, set `PREFIX=` (blank) in `.env`.
 4. Open the **OAuth2** page, under **OAuth2 URL Generator** tick `bot` and `applications.commands`, then tick these bot permissions: *View Channels, Send Messages, Embed Links, Read Message History, Connect, Speak*. Open the generated link and add the bot to your server.
@@ -264,7 +264,7 @@ With Tidal set up, `/play` suggests Tidal tracks while you type. Tidal songs get
 
 ### SongLink
 
-With `SONGLINK_API_URL` set to an Odesli-compatible SongLink API (for example `https://songs.thororen.com`), Spotify, Apple Music, Deezer and Tidal song links are converted and play from YouTube, or from Tidal with `source:Tidal`. Set `SONGLINK_API_KEY` if that server requires one. It is off by default: Spotify links then play through a YouTube search, Apple Music and Deezer playlists, albums and Deezer tracks still work, but single Apple Music songs (`?i=` links) need SongLink.
+With `SONGLINK_API_URL` set to an Odesli-compatible SongLink API, Spotify, Apple Music, Deezer and Tidal song links are converted and play from YouTube, or from Tidal with `source:Tidal`. Set `SONGLINK_API_KEY` if that server requires one. It is off by default: Spotify links then play through a YouTube search, Apple Music and Deezer playlists, albums and Deezer tracks still work, but single Apple Music songs (`?i=` links) need SongLink.
 
 ### SoundCloud
 
@@ -347,7 +347,7 @@ The autoplay button and `/autoplay` without a genre show a picker when autoplay 
 
 | Problem | Solution |
 | --- | --- |
-| `'node' is not recognized` / `command not found: node` | Node.js is not installed or the terminal was opened before installing it. Install it from https://nodejs.org and open a new terminal. |
+| `'node' is not recognized` / `command not found: node` | Node.js is not installed or the terminal was opened before installing it. Install it from <https://nodejs.org> and open a new terminal. |
 | `'pnpm' is not recognized` / `pnpm was not found` | Run `npm install -g pnpm` and open a new terminal. |
 | The bot stops with `[FAIL]` lines | Do what the lines say; they explain each problem. |
 | Login fails with `Used disallowed intents` | Turn on **Message Content Intent** on the Bot page of the Developer Portal, or set `PREFIX=` to turn off prefix commands. |
