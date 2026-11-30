@@ -1433,7 +1433,7 @@ class MusicPlayer {
     }
 
     setVolume(volume) {
-        this.volume = Math.max(0, Math.min(100, volume));
+        this.volume = Math.max(0, Math.min(200, volume));
         if (this.resource && this.resource.volume) {
             this.resource.volume.setVolume(this.volume / 100);
         }

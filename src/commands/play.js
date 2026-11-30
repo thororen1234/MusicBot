@@ -11,7 +11,7 @@ module.exports = {
         .setDescription('Plays music from a query, supported link, or uploaded file')
         .addStringOption(option =>
             option.setName('query')
-            .setDescription('Song, supported URL, ftts://text, or direct audio link')
+                .setDescription('Song, supported URL, ftts://text, or direct audio link')
                 .setAutocomplete(true)
                 .setRequired(false)
         )

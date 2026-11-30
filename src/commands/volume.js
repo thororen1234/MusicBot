@@ -10,9 +10,9 @@ module.exports = {
         .setDescription('Sets the volume (opens the volume dialog when no level is given)')
         .addIntegerOption(option =>
             option.setName('level')
-                .setDescription('Volume level (0-100)')
+                .setDescription('Volume level (0-200)')
                 .setMinValue(0)
-                .setMaxValue(100)),
+                .setMaxValue(200)),
 
     async execute(interaction, client) {
         const player = await getControllablePlayer(interaction);

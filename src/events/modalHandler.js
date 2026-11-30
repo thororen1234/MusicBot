@@ -149,7 +149,7 @@ module.exports = {
         const member = interaction.member;
 
         // Validate volume
-        if (isNaN(volume) || volume < 0 || volume > 100) {
+        if (isNaN(volume) || volume < 0 || volume > 200) {
             return await interaction.reply({
                 content: await LanguageManager.getTranslation(guild?.id, 'modalhandler.invalid_volume'),
                 flags: MessageFlags.Ephemeral
@@ -190,7 +190,7 @@ module.exports = {
 
     createVolumeBar(volume) {
         const barLength = 20;
-        const filledBars = Math.floor((volume / 100) * barLength);
+        const filledBars = Math.floor((volume / 200) * barLength);
         const emptyBars = barLength - filledBars;
 
         const bar = '▓'.repeat(filledBars) + '░'.repeat(emptyBars);
