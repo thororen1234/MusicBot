@@ -13,19 +13,21 @@ const pages = new TTLCache({ ttlMs: 30 * 60_000, maxSize: 500 });
 /**
  * Look up lyrics for a song (or a free-text query) and reply with the paginated view.
  */
-async function showLyrics(interaction, { t }, target) {
+async function showLyrics(interaction, { t, manager }, target) {
     if (!interaction.deferred && !interaction.replied) await interaction.deferReply({ flags: 'Ephemeral' });
     const lookup = typeof target === 'string' ? { name: target } : target;
     let found = null;
     try {
-        found = await findLyrics(lookup);
+        found = await findLyrics(lookup, manager.tidal);
     } catch {
         return say(interaction, t('buttonhandler.lyrics_error'));
     }
     if (!found) return say(interaction, `${t('buttonhandler.no_lyrics_found')}\n-# ${lookup.name}`);
     const token = randomBytes(6).toString('hex');
-    pages.set(token, found);
-    return respond(interaction, views.lyricsView(t, { ...found, token, page: 0 }));
+    const queue = manager.getQueue(interaction.guildId);
+    const line = queue?.songs[0] === target ? found.synced?.findLastIndex((entry) => entry.timeMs <= queue.currentTime * 1000 && entry.text.trim()) : undefined;
+    pages.set(token, { ...found, line });
+    return respond(interaction, views.lyricsView(t, { ...found, line, token }));
 }
 
 module.exports = {

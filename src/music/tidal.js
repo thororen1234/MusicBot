@@ -131,8 +131,13 @@ class TidalPlugin extends ExtractorPlugin {
         return relayStream(this.relay, { url: `${config.tidal.url}/rest/stream?${params}`, proxy: ytdlp.proxyFor(guildIdOf(song)) });
     }
 
-    getRelatedSongs() {
-        return [];
+    async getRelatedSongs(song) {
+        if (!this.configured || !song?.id) return [];
+        const data = await this.request('getSimilarSongs', { id: song.id, count: '20' }).catch((error) => {
+            if (error.errorCode !== 'TIDAL_NOT_FOUND') log.warn(`Tidal similar songs failed for "${song.name}": ${error.message}`);
+            return null;
+        });
+        return (data?.similarSongs?.song || []).map((item) => this.toSong(item, { member: song.member, metadata: song.metadata }));
     }
 }
 

@@ -132,3 +132,13 @@ test('safely() turns DisTube state errors into messages and rethrows others', as
     assert.equal(outcome.ok, false);
     await assert.rejects(actions.safely(async () => { throw new Error('boom'); }, t), /boom/);
 });
+
+test('setAutoplay picks a genre, similar clears it, off disables', () => {
+    const queue = fakeQueue();
+    assert.equal(actions.setAutoplay(queue, t, 'rock').message, 'Autoplay: On · Rock');
+    assert.deepEqual([queue.autoplay, queue.autoplayMode], [true, 'rock']);
+    assert.equal(actions.setAutoplay(queue, t, 'similar').message, 'Autoplay: On · Similar Songs');
+    assert.deepEqual([queue.autoplay, queue.autoplayMode], [true, null]);
+    assert.equal(actions.setAutoplay(queue, t, 'off').message, 'Autoplay: Off');
+    assert.deepEqual([queue.autoplay, queue.autoplayMode], [false, null]);
+});

@@ -63,6 +63,7 @@
   },
   "buttonhandler": {
     "processing_error": "Käsittelyn aikana tapahtui virhe!",
+    "not_authorized": "Sinulla ei ole oikeutta hallita musiikkia.",
     "music_paused": "Musiikki tauolla",
     "music_resumed": "Musiikki jatkuu",
     "song_skipped_title": "Kappale ohitettu",

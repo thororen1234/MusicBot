@@ -63,6 +63,7 @@
   },
   "buttonhandler": {
     "processing_error": "Wystąpił błąd podczas przetwarzania!",
+    "not_authorized": "Nie masz uprawnień do zarządzania kontrolą muzyki.",
     "music_paused": "Muzyka Wstrzymana",
     "music_resumed": "Muzyka Wznowiona",
     "song_skipped_title": "Piosenka Pominięta",

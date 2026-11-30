@@ -63,6 +63,7 @@
   },
   "buttonhandler": {
     "processing_error": "Er is een fout opgetreden tijdens de verwerking!",
+    "not_authorized": "Je mag de muziekbediening niet beheren.",
     "music_paused": "Muziek Gepauzeerd",
     "music_resumed": "Muziek Hervat",
     "song_skipped_title": "Nummer Overgeslagen",

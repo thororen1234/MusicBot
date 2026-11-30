@@ -63,6 +63,7 @@
   },
   "buttonhandler": {
     "processing_error": "처리 중 오류가 발생했습니다!",
+    "not_authorized": "음악 컨트롤을 관리할 권한이 없습니다.",
     "music_paused": "음악 일시정지됨",
     "music_resumed": "음악 재개됨",
     "song_skipped_title": "노래 건너뜀",

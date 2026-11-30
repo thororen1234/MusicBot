@@ -63,6 +63,7 @@
   },
   "buttonhandler": {
     "processing_error": "Bei der Verarbeitung ist ein Fehler aufgetreten!",
+    "not_authorized": "Du darfst die Musikkontrollen nicht verwalten.",
     "music_paused": "Musik Pausiert",
     "music_resumed": "Musik Fortgesetzt",
     "song_skipped_title": "Song Übersprungen",

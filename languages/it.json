@@ -63,6 +63,7 @@
   },
   "buttonhandler": {
     "processing_error": "Si è verificato un errore durante l'elaborazione!",
+    "not_authorized": "Non sei autorizzato a gestire i controlli musicali.",
     "music_paused": "Musica in Pausa",
     "music_resumed": "Musica Ripresa",
     "song_skipped_title": "Canzone Saltata",

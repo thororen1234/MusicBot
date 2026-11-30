@@ -63,6 +63,7 @@
   },
   "buttonhandler": {
     "processing_error": "Ett fel uppstod under behandling!",
+    "not_authorized": "Du har inte behörighet att styra musiken.",
     "music_paused": "Musik Pausad",
     "music_resumed": "Musik Återupptagen",
     "song_skipped_title": "Låt Överhoppad",

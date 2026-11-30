@@ -79,6 +79,21 @@ class DeezerPlugin extends InfoExtractorPlugin {
         }, options);
     }
 
+    async getArtistRadio(title, artist, options = {}) {
+        let artistId = null;
+        // YouTube channel names ("ArtistVEVO", "Artist - Topic") make Deezer's search return nothing
+        for (const q of [`${title} ${artist || ''}`.trim(), title]) {
+            const found = await (await this.fetch(`https://api.deezer.com/search?${new URLSearchParams({ q, limit: 1 })}`, { signal: AbortSignal.timeout(10_000) })).json();
+            artistId = found?.data?.[0]?.artist?.id;
+            if (artistId) break;
+        }
+        if (!artistId) return [];
+        const data = await (await this.fetch(`https://api.deezer.com/artist/${artistId}/radio?limit=25`, { signal: AbortSignal.timeout(10_000) })).json();
+        return (data?.data || [])
+            .filter((item) => item.readable !== false)
+            .map((item) => this.toSong(item, item.album, options));
+    }
+
     createSearchQuery(song) {
         return [song.name, song.uploader?.name].filter(Boolean).join(' ');
     }

@@ -63,6 +63,7 @@
   },
   "buttonhandler": {
     "processing_error": "Během zpracování došlo k chybě!",
+    "not_authorized": "Tlačítka mohou používat pouze povolení uživatelé a osoba, která spustila hudbu!",
     "music_paused": "Hudba pozastavena",
     "music_resumed": "Hudba obnovena",
     "song_skipped_title": "Skladba přeskočena",

@@ -63,6 +63,7 @@
   },
   "buttonhandler": {
     "processing_error": "प्रोसेसिंग के दौरान एक त्रुटि हुई!",
+    "not_authorized": "आपको संगीत नियंत्रण प्रबंधित करने की अनुमति नहीं है.",
     "music_paused": "संगीत रुका हुआ",
     "music_resumed": "संगीत फिर से शुरू किया गया",
     "song_skipped_title": "गाना छोड़ दिया गया",

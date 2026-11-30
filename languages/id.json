@@ -63,6 +63,7 @@
   },
   "buttonhandler": {
     "processing_error": "Terjadi kesalahan saat pemrosesan!",
+    "not_authorized": "Kamu tidak memiliki izin untuk mengelola kontrol musik.",
     "music_paused": "Musik Dijeda",
     "music_resumed": "Musik Dilanjutkan",
     "song_skipped_title": "Lagu Dilewati",

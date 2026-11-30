@@ -63,6 +63,7 @@
   },
   "buttonhandler": {
     "processing_error": "Der opstod en fejl under behandling!",
+    "not_authorized": "Kun autoriserede brugere og personen der startede musikken kan bruge denne knap!",
     "music_paused": "Musik På Pause",
     "music_resumed": "Musik Genoptaget",
     "song_skipped_title": "Sang Sprunget Over",

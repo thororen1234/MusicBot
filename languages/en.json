@@ -63,6 +63,7 @@
   },
   "buttonhandler": {
     "processing_error": "An error occurred during processing!",
+    "not_authorized": "Only authorized users and the person who started the music can use this button!",
     "music_paused": "Music Paused",
     "music_resumed": "Music Resumed",
     "song_skipped_title": "Song Skipped",
@@ -172,5 +173,42 @@
     "not_both": "Give either a song or link, or a file, not both.",
     "too_large": "Uploads must be {max} MB or smaller.",
     "unsupported": "Unsupported file type, attach an audio or video file."
+  },
+  "stay247": {
+    "enabled": "24/7 mode enabled. I will stay connected when the queue is empty.",
+    "disabled": "24/7 mode disabled."
+  },
+  "playlists": {
+    "none": "You have no saved playlists.",
+    "songs": "{count} songs",
+    "need_name": "Give a playlist name.",
+    "need_link": "Give a playlist link.",
+    "saved": "Saved **{name}** ({count} songs).",
+    "added": "Added {count} songs to **{name}**.",
+    "duplicates": "Skipped {count} already in it.",
+    "full": "The playlist is full ({max} songs).",
+    "not_found": "No playlist named **{name}**.",
+    "deleted": "Deleted **{name}**."
+  },
+  "autoplay": {
+    "select": "Autoplay genre"
+  },
+  "genres": {
+    "similar": "Similar Songs",
+    "pop": "Pop",
+    "rock": "Rock",
+    "hiphop": "Hip-Hop",
+    "electronic": "Electronic",
+    "jazz": "Jazz",
+    "classical": "Classical",
+    "metal": "Metal",
+    "country": "Country",
+    "rnb": "R&B",
+    "indie": "Indie",
+    "latin": "Latin",
+    "kpop": "K-Pop",
+    "anime": "Anime",
+    "lofi": "Lo-Fi",
+    "random": "Random"
   }
 }

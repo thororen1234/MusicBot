@@ -141,3 +141,24 @@ test('search, help, language, notice and ended views are valid', () => {
     assert.ok(!(views.notice('x', { ephemeral: false }).flags & MessageFlags.Ephemeral));
     validate(views.endedPanel(t, { title: 'Done', description: 'desc', song: makeSong(1) }));
 });
+
+test('lyrics view bolds the current synced line and opens on its page', () => {
+    const synced = Array.from({ length: 400 }, (_, i) => ({ timeMs: i * 1000, text: i % 10 === 9 ? '' : `Line #${i}` }));
+    const content = (payload) => payload.components[0].toJSON().components[2].content;
+    const first = views.lyricsView(t, { title: 'T', lyrics: 'plain', synced, line: 3, token: 'abc' });
+    validate(first);
+    assert.ok(content(first).includes('\nLine #2\n**Line #3**\nLine #4'));
+    const later = views.lyricsView(t, { title: 'T', lyrics: 'plain', synced, line: 380, token: 'abc' });
+    assert.ok(content(later).includes('**Line #380**'));
+    assert.ok(!content(later).includes('Line #3\n'));
+    assert.equal(content(views.lyricsView(t, { title: 'T', lyrics: 'plain', synced, line: 380, token: 'abc', page: 0 })).startsWith('Line #0'), true);
+    assert.equal(content(views.lyricsView(t, { title: 'T', lyrics: 'plain', synced, line: -1 })), 'plain');
+});
+
+test('autoplay picker lists every mode; the panel shows the chosen genre', () => {
+    const tr = (key, vars) => i18n.t('en', key, vars);
+    const picker = validate(views.autoplayView(tr));
+    assert.deepEqual(picker.customIds, [views.ID.autoplayMode]);
+    assert.match(JSON.stringify(picker.json), /Similar Songs.*Lo-Fi/);
+    assert.match(JSON.stringify(validate(views.playerPanel(tr, baseState({ autoplay: true, autoplayMode: 'rock' }))).json), /Autoplay: On · Rock/);
+});

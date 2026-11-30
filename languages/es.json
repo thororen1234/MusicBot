@@ -63,6 +63,7 @@
   },
   "buttonhandler": {
     "processing_error": "¡Ocurrió un error durante el procesamiento!",
+    "not_authorized": "No tienes permiso para controlar la música.",
     "music_paused": "Música Pausada",
     "music_resumed": "Música Reanudada",
     "song_skipped_title": "Canción Saltada",

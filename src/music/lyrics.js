@@ -36,6 +36,23 @@ async function request(path, params) {
     return response.json();
 }
 
+function parseLrc(lrc = '') {
+    const synced = [];
+    const plain = String(lrc)
+        .split('\n')
+        .map((line) => {
+            const stamps = line.match(/^(\[\d+:\d+(?:[.:]\d+)?\])+/)?.[0] || '';
+            const text = line.slice(stamps.length).trim();
+            for (const [, min, sec, frac = ''] of stamps.matchAll(/\[(\d+):(\d+)(?:[.:](\d+))?\]/g)) {
+                synced.push({ timeMs: (Number(min) * 60 + Number(sec)) * 1000 + Math.round(Number(`0.${frac}`) * 1000), text });
+            }
+            return text;
+        })
+        .join('\n')
+        .trim();
+    return { plain: plain || null, synced: synced.length ? synced.sort((a, b) => a.timeMs - b.timeMs) : null };
+}
+
 function pickBest(results, duration) {
     const withLyrics = (results || []).filter((item) => item?.plainLyrics && !item.instrumental);
     if (!withLyrics.length) return null;
@@ -45,9 +62,21 @@ function pickBest(results, duration) {
 }
 
 /**
- * Find plain lyrics for a song. Returns { title, artist, lyrics, source } or null.
+ * Find lyrics for a song: Tidal's own for Tidal songs, else LRCLIB. Returns { title, artist, lyrics, synced, source } or null.
  */
-async function findLyrics(song) {
+async function findLyrics(song, tidal) {
+    if (song?.source === 'tidal' && song.id && tidal?.configured) {
+        const found = await cache.wrap(`tidal:${song.id}`, async () => {
+            try {
+                const { plain, synced } = parseLrc((await tidal.request('getLyrics', { id: song.id })).lyrics?.value || '');
+                return plain ? { title: song.name, artist: song.uploader?.name, lyrics: plain, synced, source: 'Tidal' } : false;
+            } catch (error) {
+                log.warn(`Tidal lookup failed for "${song.name}": ${error.message}`);
+                return false;
+            }
+        }, 6 * 3600_000);
+        if (found) return found;
+    }
     const { title, artist } = cleanTitle(song?.name, song?.uploader?.name);
     if (!title) return null;
     const key = `${title}|${artist}`.toLowerCase();
@@ -58,7 +87,7 @@ async function findLyrics(song) {
             if (!results?.length) results = await request('/search', { q: [artist, title].filter(Boolean).join(' ') });
             const best = pickBest(results, song?.duration);
             if (!best) return false;
-            return { title: best.trackName || title, artist: best.artistName || artist, lyrics: best.plainLyrics.trim(), source: 'LRCLIB' };
+            return { title: best.trackName || title, artist: best.artistName || artist, lyrics: best.plainLyrics.trim(), synced: parseLrc(best.syncedLyrics || '').synced, source: 'LRCLIB' };
         } catch (error) {
             log.warn(`Lookup failed for "${title}": ${error.message}`);
             throw error;
@@ -66,4 +95,4 @@ async function findLyrics(song) {
     }, 6 * 3600_000).then((value) => value || null);
 }
 
-module.exports = { findLyrics, cleanTitle, pickBest };
+module.exports = { findLyrics, cleanTitle, pickBest, parseLrc };

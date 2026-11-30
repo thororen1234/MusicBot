@@ -70,6 +70,7 @@ async function handlePanel(interaction, ctx) {
 
     const check = checkVoice(interaction, manager, t);
     if (check.error) return say(interaction, check.error);
+    if (interaction.customId === ID.autoplay && !queue.autoplay) return interaction.reply(views.autoplayView(t));
 
     const run = (action) => actions.safely(action, t);
     switch (interaction.customId) {
@@ -116,6 +117,14 @@ async function handleVolumeModal(interaction, { t, manager }) {
     }
     manager.changed(check.queue);
     return say(interaction, outcome.message);
+}
+
+async function handleAutoplayMode(interaction, { t, manager }) {
+    const check = checkVoice(interaction, manager, t);
+    if (check.error) return interaction.update(asUpdate(views.notice(check.error)));
+    const outcome = actions.setAutoplay(check.queue, t, interaction.values[0]);
+    manager.changed(check.queue);
+    return interaction.update(asUpdate(views.notice(outcome.message)));
 }
 
 // ─── Views with pages ──────────────────────────────────────────────────
@@ -182,6 +191,7 @@ async function route(interaction) {
         if (id.startsWith(ID.lyricsPage)) return handleLyricsPage(interaction, ctx);
         if (id.startsWith(ID.search)) return handleSearchPick(interaction, ctx);
         if (id === ID.language) return handleLanguage(interaction, ctx);
+        if (id === ID.autoplayMode) return handleAutoplayMode(interaction, ctx);
     }
     return null;
 }

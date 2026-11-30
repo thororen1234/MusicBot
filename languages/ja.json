@@ -63,6 +63,7 @@
   },
   "buttonhandler": {
     "processing_error": "処理中にエラーが発生しました！",
+    "not_authorized": "音楽コントロールを管理する権限がありません。",
     "music_paused": "音楽が一時停止されました",
     "music_resumed": "音楽が再開されました",
     "song_skipped_title": "曲をスキップしました",

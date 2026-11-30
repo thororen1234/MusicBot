@@ -243,3 +243,43 @@ test('Deezer collections, artist top tracks, short links and single tracks', asy
 
     await assert.rejects(plugin.resolve('https://www.deezer.com/playlist/404', {}), (e) => e.errorCode === 'NO_RESULT');
 });
+
+test('Deezer artist radio searches title and artist, then the title alone', async () => {
+    const fetchImpl = fakeFetch((url) => {
+        if (url.pathname === '/search') return json({ data: url.searchParams.get('q') === 'Song' ? [{ artist: { id: 7 } }] : [] });
+        if (url.pathname === '/artist/7/radio') return json({ data: [{ id: 1, title: 'A', artist: { name: 'X' }, album: { cover_xl: 'https://cover/1' } }, { id: 2, title: 'B', readable: false }] });
+        return json({ error: {} });
+    });
+    const plugin = new DeezerPlugin({ fetchImpl });
+    const songs = await plugin.getArtistRadio('Song', 'ArtistVEVO', { metadata: { guildId: '1' } });
+    assert.deepEqual(songs.map((song) => [song.name, song.uploader.name, song.metadata.guildId]), [['A', 'X', '1']]);
+    assert.equal(fetchImpl.calls.length, 3);
+    assert.deepEqual(await new DeezerPlugin({ fetchImpl: fakeFetch(() => json({ data: [] })) }).getArtistRadio('x', 'y'), []);
+});
+
+test('lyrics: Tidal songs use Tidal lyrics first, LRC is parsed into synced lines', async () => {
+    const { findLyrics, parseLrc } = require('../src/music/lyrics');
+    assert.deepEqual(parseLrc('[00:01.50]One\n[00:03.00][00:10.00]Two\nPlain'), {
+        plain: 'One\nTwo\nPlain',
+        synced: [{ timeMs: 1500, text: 'One' }, { timeMs: 3000, text: 'Two' }, { timeMs: 10000, text: 'Two' }],
+    });
+    assert.deepEqual(parseLrc('just text'), { plain: 'just text', synced: null });
+    const tidal = new TidalPlugin({ fetchImpl: fakeFetch((url) => json({ 'subsonic-response': { status: 'ok', lyrics: { value: url.searchParams.get('id') === '42' ? '[00:01.00]Hello' : '' } } })) });
+    const found = await findLyrics({ source: 'tidal', id: '42', name: 'Hello', uploader: { name: 'Adele' } }, tidal);
+    assert.deepEqual(found, { title: 'Hello', artist: 'Adele', lyrics: 'Hello', synced: [{ timeMs: 1000, text: 'Hello' }], source: 'Tidal' });
+});
+
+test('Tidal related songs come from getSimilarSongs and keep the song metadata', async () => {
+    const fetchImpl = fakeFetch((url) => {
+        assert.equal(url.pathname, '/rest/getSimilarSongs');
+        assert.equal(url.searchParams.get('count'), '20');
+        if (url.searchParams.get('id') === '70') return json({ 'subsonic-response': { status: 'failed', error: { code: 70, message: 'none' } } });
+        return json({ 'subsonic-response': { status: 'ok', similarSongs: { song: [{ id: 5, title: 'Next', artist: 'Band', duration: 120 }] } } });
+    });
+    const tidal = new TidalPlugin({ fetchImpl });
+    const metadata = { guildId: '1', source: 'tidal' };
+    const [song] = await tidal.getRelatedSongs({ id: '42', name: 'Seed', metadata });
+    assert.deepEqual([song.id, song.name, song.uploader.name, song.url, song.metadata], ['5', 'Next', 'Band', 'https://tidal.com/browse/track/5', metadata]);
+    assert.deepEqual(await tidal.getRelatedSongs({ id: '70', name: 'Seed', metadata }), []);
+    assert.deepEqual(await tidal.getRelatedSongs({ name: 'no id' }), []);
+});

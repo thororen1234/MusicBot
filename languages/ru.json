@@ -63,6 +63,7 @@
   },
   "buttonhandler": {
     "processing_error": "Произошла ошибка при обработке!",
+    "not_authorized": "У вас нет прав управлять музыкальными контроллерами.",
     "music_paused": "Музыка Приостановлена",
     "music_resumed": "Музыка Возобновлена",
     "song_skipped_title": "Песня Пропущена",

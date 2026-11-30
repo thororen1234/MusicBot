@@ -5,9 +5,9 @@ const actions = require('../music/actions');
 
 module.exports = {
     category: 'playback',
-    data: command('pause', 'Pause the music'),
+    data: command('pause', 'Pause or resume the music'),
 
     execute(interaction, ctx) {
-        return queueAction(interaction, ctx, (queue, t) => actions.pause(queue, t));
+        return queueAction(interaction, ctx, (queue, t) => actions.togglePause(queue, t));
     },
 };

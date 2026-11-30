@@ -63,6 +63,7 @@
   },
   "buttonhandler": {
     "processing_error": "En feil oppstod under behandling!",
+    "not_authorized": "Du har ikke tillatelse til å styre musikken.",
     "music_paused": "Musikk Pauset",
     "music_resumed": "Musikk Gjenopptatt",
     "song_skipped_title": "Sang Hoppet Over",

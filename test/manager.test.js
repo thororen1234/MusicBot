@@ -7,7 +7,7 @@ const { makeSong, fakeMember, ids } = require('./helpers');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Client, Collection, GatewayIntentBits, MessageFlags } = require('discord.js');
-const { Playlist, RepeatMode } = require('distube');
+const { DisTubeError, Playlist, RepeatMode, Song } = require('distube');
 const { MusicManager } = require('../src/music/manager');
 const { route } = require('../src/handlers/interactions');
 const { loadCommands } = require('../src/commands');
@@ -43,7 +43,7 @@ function fakeQueue(songs, textChannel = fakeChannel()) {
     const queue = {
         id: ids.guild, songs, previousSongs: [], textChannel, paused: false, stopped: false, volume: 80,
         repeatMode: 0, autoplay: false, currentTime: 10, filters: { names: [], size: 0 },
-        voiceChannel: { id: ids.voice }, calls: [],
+        voiceChannel: { id: ids.voice }, calls: [], requesterId: ids.user,
         async pause() { queue.paused = true; queue.calls.push('pause'); },
         async resume() { queue.paused = false; queue.calls.push('resume'); },
         async stop() { queue.stopped = true; queue.calls.push('stop'); },
@@ -393,4 +393,195 @@ test('play() searches the chosen source first, then YouTube, and routes TTS and 
         config.providers.disabled.delete('upload');
         config.providers.disabled.delete('streamdeck');
     }
+});
+
+test('only the requester, a DJ or someone with Manage Server can control playback', async () => {
+    const { client, queue, message } = await withPanel();
+    const other = { id: 'other', voice: { channel: { id: ids.voice } } };
+    const denied = fakeInteraction(client, { customId: views.ID.pause, message, user: { id: 'other' }, member: other });
+    await route(denied);
+    assert.equal(queue.paused, false);
+    assert.equal(denied.replies[0][0], 'reply');
+    const dj = fakeInteraction(client, { customId: views.ID.pause, message, user: { id: 'other' }, member: { ...other, roles: { cache: new Collection([['r', { name: 'Club DJs' }]]) } } });
+    await route(dj);
+    assert.equal(queue.paused, true);
+    const admin = fakeInteraction(client, { customId: views.ID.pause, message, user: { id: 'other' }, member: other, memberPermissions: { has: () => true } });
+    await route(admin);
+    assert.equal(queue.paused, false);
+});
+
+test('/volume without a level opens the modal, /pause toggles, /loop without a mode cycles', async () => {
+    const { client, queue } = await withPanel();
+    const slash = (commandName) => fakeInteraction(client, {
+        commandName, isButton: () => false, isChatInputCommand: () => true, options: { getInteger: () => null, getString: () => null },
+    });
+    const volume = slash('volume');
+    await route(volume);
+    assert.equal(volume.replies[0][0], 'modal');
+    await route(slash('pause'));
+    await route(slash('pause'));
+    assert.deepEqual(queue.calls, ['pause', 'resume']);
+    await route(slash('loop'));
+    assert.equal(queue.repeatMode, RepeatMode.SONG);
+});
+
+test('autoplay button and /autoplay show the genre picker; a pick enables that mode', async () => {
+    const { client, queue, message } = await withPanel();
+    const button = fakeInteraction(client, { customId: views.ID.autoplay, message });
+    await route(button);
+    assert.equal(button.replies[0][0], 'reply');
+    assert.match(JSON.stringify(button.replies[0][1].components[0].toJSON()), /ap:mode/);
+    const pick = fakeInteraction(client, { customId: views.ID.autoplayMode, values: ['jazz'], isButton: () => false, isStringSelectMenu: () => true });
+    await route(pick);
+    assert.deepEqual([queue.autoplay, queue.autoplayMode], [true, 'jazz']);
+    assert.equal(pick.replies[0][0], 'update');
+    await route(fakeInteraction(client, { customId: views.ID.autoplay, message }));
+    assert.equal(queue.autoplay, false);
+    await route(fakeInteraction(client, { commandName: 'autoplay', isButton: () => false, isChatInputCommand: () => true, options: { getString: () => 'similar' } }));
+    assert.deepEqual([queue.autoplay, queue.autoplayMode], [true, null]);
+});
+
+test('autoplay: genre searches, the source own related songs, Deezer artist radio as the fallback', async () => {
+    const { manager } = setup();
+    const queue = fakeQueue([makeSong(1)]);
+    manager.getQueue = () => queue;
+    const withGuild = (song) => Object.assign(song, { metadata: { guildId: ids.guild, source: song.source } });
+    const current = withGuild(makeSong(1, { plugin: manager.youtube }));
+    const info = (name, duration) => ({ source: 'youtube', playFromSource: true, id: name, name, url: `https://www.youtube.com/watch?v=${name}`, duration, uploader: { name: 'Band' } });
+    manager.youtube.search = async () => [info('Guitar tutorial', 200), info('Too long', 4000), info('Rock Anthem', 200)];
+    queue.autoplayMode = 'rock';
+    const [genre] = await manager.youtube.getRelatedSongs(current);
+    assert.equal(genre.name, 'Rock Anthem');
+    assert.equal(genre.plugin, manager.youtube);
+
+    queue.autoplayMode = null;
+    queue.previousSongs = [makeSong(2, { name: 'Played', uploader: { name: 'X' } })];
+    const radio = (name) => new Song({ plugin: manager.deezer, source: 'deezer', playFromSource: false, id: name, name, url: `https://www.deezer.com/track/${name}`, uploader: { name: 'X' } });
+    const seeds = [];
+    manager.deezer.getArtistRadio = async (title, artist) => { seeds.push([title, artist]); return [radio('Played'), radio('Fresh')]; };
+    manager.youtube.base.run = async () => ({ entries: [{ id: 'mixvideo01a', title: 'Mix Song', duration: 200 }, { id: 'playedvid01', title: 'Played', uploader: 'X', duration: 200 }] });
+    assert.deepEqual((await manager.youtube.getRelatedSongs(current)).map((song) => song.name), ['Mix Song'], 'YouTube songs get the YouTube mix without recently played songs');
+    assert.equal(seeds.length, 0);
+
+    Object.defineProperty(manager.tidal, 'configured', { value: true });
+    const tidalSong = withGuild(makeSong(3, { plugin: manager.tidal, source: 'tidal' }));
+    manager.tidal.request = async (endpoint, params) => {
+        assert.deepEqual([endpoint, params], ['getSimilarSongs', { id: tidalSong.id, count: '20' }]);
+        return { similarSongs: { song: [{ id: 7, title: 'Played', artist: 'X' }, { id: 8, title: 'Tidal Pick', artist: 'Y' }] } };
+    };
+    const [tidalPick] = await manager.tidal.getRelatedSongs(tidalSong);
+    assert.deepEqual([tidalPick.name, tidalPick.plugin, tidalPick.metadata.source], ['Tidal Pick', manager.tidal, 'tidal']);
+
+    manager.tidal.request = async () => { throw new DisTubeError('TIDAL_NOT_FOUND', 'no recommendations'); };
+    assert.equal((await manager.tidal.getRelatedSongs(tidalSong))[0].name, 'Fresh', 'nothing from Tidal: Deezer artist radio');
+    assert.deepEqual(seeds, [['played', 'X']]);
+    const spotifySong = withGuild(makeSong(4, { plugin: manager.spotify, playFromSource: false }));
+    assert.deepEqual(await manager.spotify.getRelatedSongs(spotifySong), [], 'DisTube asks the streamed song next');
+    assert.equal(seeds.length, 1);
+});
+
+test('songs from Tidal links keep Tidal as their source for autoplay', async () => {
+    const { manager } = setup();
+    manager.distube.voices.join = async () => undefined;
+    let metadata;
+    manager.distube.handler.resolve = async (query, options) => { metadata = options.metadata; return makeSong(1); };
+    manager.distube.play = async () => undefined;
+    Object.defineProperty(manager.tidal, 'configured', { value: true });
+    await manager.play({ voiceChannel: { guild: { id: ids.guild } }, member: fakeMember(), query: 'https://tidal.com/browse/track/123', source: 'youtube' });
+    assert.equal(metadata.source, 'tidal');
+});
+
+test('24/7: /247 toggles, the bot stays when the queue ends or the channel empties, old flags are imported', async () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const config = require('../src/config');
+    fs.rmSync(path.join(config.dataDir, '247'), { recursive: true, force: true });
+    fs.writeFileSync(path.join(config.dataDir, 'playerState.json'), JSON.stringify({ players: {
+        '123456789012345678': { stayConnected247: true, voiceChannelId: '9' },
+        '223456789012345678': { stayConnected247: false, voiceChannelId: '8' },
+    } }));
+    const { client, manager } = setup();
+    await manager.stay247.drain();
+    fs.rmSync(path.join(config.dataDir, 'playerState.json'));
+    assert.deepEqual(manager.stay247.keys(), ['123456789012345678']);
+
+    let left = 0;
+    manager.distube.voices.leave = () => { left++; };
+    const toggle = () => fakeInteraction(client, { commandName: '247', isButton: () => false, isChatInputCommand: () => true });
+    const queue = fakeQueue([makeSong(1)]);
+    manager.getQueue = () => (queue.stopped ? undefined : queue);
+    const on = toggle();
+    await route(on);
+    assert.deepEqual(manager.stay247.get(ids.guild), { voiceChannelId: ids.voice });
+    assert.equal(on.replies[0][1].flags & MessageFlags.Ephemeral, 0);
+
+    manager.distube.emit('finish', queue);
+    assert.equal(manager.state(ids.guild).leave, null);
+    const voiceStates = new Collection([[ids.bot, { id: ids.bot, channelId: ids.voice, member: fakeMember(ids.bot, true) }]]);
+    const guild = { id: ids.guild, members: { me: { voice: { channelId: ids.voice } } }, voiceStates: { cache: voiceStates } };
+    await manager.handleVoiceStateUpdate({ guild }, { guild });
+    await new Promise((r) => setTimeout(r, 1200));
+    assert.deepEqual([queue.paused, queue.stopped, left], [true, false, 0]);
+
+    await manager.handleVoiceStateUpdate({ guild }, { guild, id: ids.bot, channelId: 'moved' });
+    assert.deepEqual(manager.stay247.get(ids.guild), { voiceChannelId: 'moved' });
+    queue.stopped = true;
+    await route(toggle());
+    assert.equal(manager.stay247.get(ids.guild), null);
+    assert.equal(left, 1);
+
+    await route(toggle());
+    await manager.handleVoiceStateUpdate({ guild }, { guild, id: ids.bot, channelId: null });
+    assert.equal(manager.stay247.get(ids.guild), null, 'leaving voice turns 24/7 off');
+    manager.distube.emit('finish', queue);
+    assert.notEqual(manager.state(ids.guild).leave, null);
+    clearTimeout(manager.state(ids.guild).leave);
+    clearTimeout(manager.state(ids.guild).empty);
+});
+
+test('/playlist saves, lists, imports, loads and deletes playlists; old playlists are imported', async () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const config = require('../src/config');
+    fs.writeFileSync(path.join(config.dataDir, 'playlists.json'), JSON.stringify({ users: { [ids.user]: [{ name: 'Old Mix', updatedAt: 1, tracks: [
+        { title: 'A', artist: 'B', url: 'https://open.spotify.com/track/abc', platform: 'spotify', duration: 100 },
+        { title: 'C', url: 'https://www.youtube.com/watch?v=abcdefghijk', platform: 'youtube', duration: 50 },
+    ] }] } }));
+    const { client, manager } = setup();
+    const queue = fakeQueue([makeSong(1, { plugin: manager.youtube }), makeSong(2, { plugin: manager.youtube })]);
+    manager.getQueue = () => queue;
+    const guild = { id: ids.guild, preferredLocale: 'en-US', members: { me: { voice: { channelId: ids.voice } }, cache: new Collection() } };
+    const run = async (subcommand, values = {}, extra = {}) => {
+        const interaction = fakeInteraction(client, {
+            commandName: 'playlist', guild, member: { id: ids.user, voice: { channel: { id: ids.voice, guild } } }, isButton: () => false, isChatInputCommand: () => true,
+            options: { getSubcommand: () => subcommand, getString: (name) => values[name] ?? null, getFocused: () => values.focused ?? '' },
+            respond: async (choices) => interaction.replies.push(['respond', choices]),
+            ...extra,
+        });
+        await route(interaction);
+        return interaction;
+    };
+    const text = (interaction) => JSON.stringify(interaction.replies.at(-1)[1].components[0].toJSON());
+
+    assert.match(text(await run('list')), /Old Mix.{0,10}2 songs/);
+    assert.ok(text(await run('save', { name: 'Mine' })).includes('Saved **Mine** (2 songs).'));
+
+    const resolve = manager.distube.handler.resolve;
+    manager.distube.handler.resolve = async () => new Playlist({ source: 'youtube', name: 'YT', songs: [makeSong(2, { plugin: manager.youtube }), makeSong(3, { plugin: manager.youtube })] });
+    assert.ok(text(await run('import', { url: 'https://www.youtube.com/playlist?list=PL1', name: 'mine' })).includes('Added 1 songs to **Mine**. Skipped 1 already in it.'));
+    assert.ok(text(await run('import', { url: 'not a link', name: 'mine' })).includes('Give a playlist link.'));
+    manager.distube.handler.resolve = resolve;
+
+    const complete = await run('load', { focused: 'old' }, { isChatInputCommand: () => false, isAutocomplete: () => true });
+    assert.deepEqual(complete.replies[0][1], [{ name: 'Old Mix', value: 'Old Mix' }]);
+
+    let played = null;
+    manager.distube.play = async (vc, resolved) => { played = resolved; };
+    await run('load', { name: 'old mix' });
+    assert.deepEqual(played.songs.map((song) => [song.name, song.plugin, song.stream.playFromSource]), [['A', manager.spotify, false], ['C', manager.youtube, true]]);
+
+    assert.ok(text(await run('delete', { name: 'Old Mix' })).includes('Deleted **Old Mix**.'));
+    assert.ok(text(await run('load', { name: 'old mix' })).includes('No playlist named **old mix**.'));
+    assert.match(text(await run('list')), /Mine.{0,10}3 songs/);
+    fs.rmSync(path.join(config.dataDir, 'playlists.json'));
 });

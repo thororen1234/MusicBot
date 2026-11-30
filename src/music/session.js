@@ -48,6 +48,8 @@ class SessionStore {
             volume: queue.volume,
             repeatMode: queue.repeatMode,
             autoplay: queue.autoplay,
+            autoplayMode: queue.autoplayMode || null,
+            requesterId: queue.requesterId || null,
             filters: queue.filters.names,
             paused: queue.paused,
             savedAt: Date.now(),

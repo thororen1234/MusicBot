@@ -63,6 +63,7 @@
   },
   "buttonhandler": {
     "processing_error": "Une erreur s'est produite pendant le traitement!",
+    "not_authorized": "Vous n’êtes pas autorisé à gérer les contrôles de musique.",
     "music_paused": "Musique en pause",
     "music_resumed": "Musique reprise",
     "song_skipped_title": "Chanson passée",

@@ -63,6 +63,7 @@
   },
   "buttonhandler": {
     "processing_error": "處理時發生錯誤！",
+    "not_authorized": "你沒有權限管理音樂控制。",
     "music_paused": "音樂已暫停",
     "music_resumed": "音樂已繼續",
     "song_skipped_title": "歌曲已跳過",

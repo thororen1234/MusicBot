@@ -31,6 +31,8 @@ const FILTER_LABELS = {
     tremolo: 'Tremolo',
 };
 
+const AUTOPLAY_MODES = ['similar', 'pop', 'rock', 'hiphop', 'electronic', 'jazz', 'classical', 'metal', 'country', 'rnb', 'indie', 'latin', 'kpop', 'anime', 'lofi', 'random'];
+
 const QUEUE_PAGE_SIZE = 10;
 const LYRICS_PAGE_SIZE = 2800;
 
@@ -43,6 +45,7 @@ const ID = {
     shuffle: 'm:shuffle',
     loop: 'm:loop',
     autoplay: 'm:auto',
+    autoplayMode: 'ap:mode',
     queue: 'm:queue',
     lyrics: 'm:lyrics',
     filter: 'm:filter',
@@ -109,7 +112,7 @@ function requesterLine(t, song) {
  * The now-playing panel. `state` is a plain object so it can be tested without Discord.
  */
 function playerPanel(t, state) {
-    const { song, paused, currentTime = 0, volume, repeatMode = 0, autoplay = false, filter = null, upcoming = [], upcomingDuration = 0 } = state;
+    const { song, paused, currentTime = 0, volume, repeatMode = 0, autoplay = false, autoplayMode = null, filter = null, upcoming = [], upcomingDuration = 0 } = state;
     const c = container();
 
     const status = paused ? t('commands.nowplaying.status_paused') : t('commands.nowplaying.title');
@@ -127,6 +130,7 @@ function playerPanel(t, state) {
         t('commands.nowplaying.volume', { volume }),
         loopLabel(t, repeatMode),
         autoplay ? t('buttons.autoplay_on') : t('buttons.autoplay_off'),
+        autoplay && autoplayMode ? t(`genres.${autoplayMode}`) : null,
         filter ? t('ui.filter', { filter: filterLabel(t, filter) }) : null,
     ].filter(Boolean);
     c.addTextDisplayComponents(text(`-# ${details.join(' · ')}`));
@@ -233,18 +237,32 @@ function splitLyrics(lyrics) {
     return pages.length ? pages : [''];
 }
 
-function lyricsView(t, { title, artist, lyrics, source, token, page = 0 }) {
-    const pages = splitLyrics(lyrics);
-    const safePage = Math.min(Math.max(0, page), pages.length - 1);
+function lyricsView(t, { title, artist, lyrics, synced, line, source, token, page }) {
+    const current = synced?.[line];
+    const pages = splitLyrics(current
+        ? synced.map((entry) => (entry === current ? `**${escapeMarkdown(entry.text)}**` : escapeMarkdown(entry.text).replace(/^([#-])/, '\\$1'))).join('\n')
+        : lyrics);
+    const safePage = Math.min(Math.max(0, page ?? (current ? pages.findIndex((content) => content.includes('**')) : 0)), pages.length - 1);
     const c = container();
     const subtitle = [escapeMarkdown(truncate(title, 80)), artist ? escapeMarkdown(truncate(artist, 60)) : null].filter(Boolean).join(' · ');
     c.addTextDisplayComponents(text(`### ${t('buttonhandler.lyrics_title')}\n-# ${subtitle}`));
     c.addSeparatorComponents(separator());
-    c.addTextDisplayComponents(text(escapeMarkdown(pages[safePage]).replace(/^([#-])/gm, '\\$1')));
+    c.addTextDisplayComponents(text(current ? pages[safePage] : escapeMarkdown(pages[safePage]).replace(/^([#-])/gm, '\\$1')));
     const footer = [source ? `${source}` : null, pages.length > 1 ? t('ui.page', { page: safePage + 1, pages: pages.length }) : null].filter(Boolean);
     if (footer.length) c.addTextDisplayComponents(text(`-# ${footer.join(' · ')}`));
     if (pages.length > 1 && token) c.addActionRowComponents(pager(`${ID.lyricsPage}${token}:`, safePage, pages.length, t));
     return { components: [c], flags: EPHEMERAL_V2, allowedMentions: { parse: [] } };
+}
+
+function autoplayView(t) {
+    return {
+        components: [container().addActionRowComponents(row(new StringSelectMenuBuilder()
+            .setCustomId(ID.autoplayMode)
+            .setPlaceholder(truncate(t('autoplay.select'), 150))
+            .addOptions(AUTOPLAY_MODES.map((mode) => ({ label: t(`genres.${mode}`), value: mode })))))],
+        flags: EPHEMERAL_V2,
+        allowedMentions: { parse: [] },
+    };
 }
 
 function searchView(t, { query, results, token }) {
@@ -306,6 +324,7 @@ module.exports = {
     ID,
     FILTERS,
     FILTER_LABELS,
+    AUTOPLAY_MODES,
     V2,
     EPHEMERAL_V2,
     QUEUE_PAGE_SIZE,
@@ -314,6 +333,7 @@ module.exports = {
     endedPanel,
     queueView,
     lyricsView,
+    autoplayView,
     searchView,
     helpView,
     languageView,

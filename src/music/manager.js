@@ -1,19 +1,21 @@
 'use strict';
 
 const fs = require('node:fs');
+const path = require('path');
 const { spawnSync } = require('child_process');
-const { DisTube, DisTubeError, Events: DisTubeEvents, Playlist, RepeatMode, isNsfwChannel } = require('distube');
+const { DisTube, DisTubeError, Events: DisTubeEvents, Playlist, RepeatMode, Song, isNsfwChannel } = require('distube');
 const { SpotifyPlugin } = require('@distube/spotify');
 const { RESTJSONErrorCodes } = require('discord.js');
 const config = require('../config');
 const i18n = require('../core/i18n');
+const { JsonStore } = require('../core/store');
 const { YouTubePlugin, GenericPlugin, RelayedSoundCloudPlugin, RelayedDirectLinkPlugin } = require('./plugins');
 const { TidalPlugin } = require('./tidal');
 const { SongLinkPlugin } = require('./songlink');
 const { AppleMusicPlugin } = require('./applemusic');
 const { DeezerPlugin } = require('./deezer');
 const { TtsPlugin, StreamDeckPlugin, UploadPlugin } = require('./extras');
-const { isExactQueryMatch } = require('./match');
+const { normalizeTitle, isExactQueryMatch, isExactTrackMatch } = require('./match');
 const { providerOf, aliasQuery, NSFW_PROVIDERS } = require('./providers');
 const { getRelay } = require('./relay');
 const { SessionStore } = require('./session');
@@ -23,6 +25,30 @@ const log = require('../core/logger').createLogger('music');
 
 const SESSION_SAVE_INTERVAL_MS = 15_000;
 const PANEL_DEBOUNCE_MS = 750;
+
+const GENRE_KEYWORDS = {
+    pop: ['pop music 2024', 'top pop songs', 'pop hits official', 'best pop music'],
+    rock: ['rock music official', 'rock songs 2024', 'classic rock hits', 'best rock music'],
+    hiphop: ['hip hop music', 'rap songs official', 'hip hop 2024', 'best rap music'],
+    electronic: ['edm music', 'electronic dance music', 'house music official', 'best edm'],
+    jazz: ['jazz music', 'jazz standards', 'smooth jazz official', 'best jazz'],
+    classical: ['classical music', 'classical piano', 'orchestra music', 'best classical'],
+    metal: ['metal music official', 'heavy metal songs', 'metal 2024', 'best metal'],
+    country: ['country music official', 'country songs 2024', 'best country music'],
+    rnb: ['r&b music official', 'rnb songs 2024', 'soul music', 'best rnb'],
+    indie: ['indie music official', 'indie songs 2024', 'alternative music', 'best indie'],
+    latin: ['latin music official', 'reggaeton 2024', 'latin hits', 'best latin music'],
+    kpop: ['kpop official mv', 'kpop songs 2024', 'korean music official', 'best kpop'],
+    anime: ['anime opening official', 'anime songs official', 'anime music 2024', 'best anime op'],
+    lofi: ['lofi hip hop music', 'lofi beats official', 'chill lofi music', 'best lofi'],
+    random: ['music official video', 'top songs 2024', 'music video official', 'best music'],
+};
+const NOT_MUSIC = [
+    'tutorial', 'lesson', 'course', 'learn', 'learning', 'podcast', 'interview', 'talk', 'speech', 'lecture',
+    'review', 'unboxing', 'reaction', 'gameplay', 'full movie', 'full album', 'full episode', 'documentary',
+    'how to', 'guide', 'tips', 'tricks', 'vlog', 'practice', 'exercise', 'workout', 'meditation',
+    'asmr', 'story', 'audiobook', 'mix |', 'compilation',
+];
 
 /**
  * ffmpeg: FFMPEG_PATH > ffmpeg on PATH > ffmpeg-static (if installed).
@@ -72,6 +98,21 @@ class MusicManager {
         this.upload = new UploadPlugin({ relay: this.relay });
         this.generic = new GenericPlugin({ relay: this.relay });
 
+        const stayDir = path.join(config.dataDir, '247');
+        const importStay = !fs.existsSync(stayDir);
+        this.stay247 = new JsonStore(stayDir);
+        const legacyState = importStay && [config.dataDir, path.join(config.root, 'database')].map((dir) => path.join(dir, 'playerState.json')).find((file) => fs.existsSync(file));
+        if (legacyState) {
+            try {
+                for (const [guildId, saved] of Object.entries(JSON.parse(fs.readFileSync(legacyState, 'utf8')).players || {})) {
+                    if (saved?.stayConnected247 && saved.voiceChannelId) this.stay247.set(guildId, { voiceChannelId: saved.voiceChannelId });
+                }
+                log.info(`Imported 24/7 servers from ${legacyState}`);
+            } catch (error) {
+                log.warn(`Could not import ${legacyState}: ${error.message}`);
+            }
+        }
+
         this.distube = new DisTube(client, {
             // Order matters: extractors handle text searches in order (Tidal only for source tidal, then YouTube); SongLink before the services it converts; the generic yt-dlp plugin must be last.
             plugins: [this.songlink, this.tidal, this.youtube, this.applemusic, this.deezer, this.spotify, this.soundcloud, this.direct, this.streamdeck, this.tts, this.upload, this.generic],
@@ -85,6 +126,12 @@ class MusicManager {
                 args: { input: { reconnect: 0, reconnect_streamed: 0, reconnect_delay_max: null } },
             },
         });
+
+        // Autoplay genres and the Deezer fallback apply whichever plugin the finished song came from.
+        for (const plugin of this.distube.plugins) {
+            const related = plugin.getRelatedSongs.bind(plugin);
+            plugin.getRelatedSongs = (song) => this.relatedSongs(song, related);
+        }
 
         this.sessions = new SessionStore({
             youtube: this.youtube,
@@ -136,6 +183,7 @@ class MusicManager {
             volume: queue.volume,
             repeatMode: queue.repeatMode,
             autoplay: queue.autoplay,
+            autoplayMode: queue.autoplayMode || null,
             filter: queue.filters.names[0] || null,
             upcoming,
             upcomingDuration: upcoming.reduce((sum, song) => sum + (song.duration || 0), 0),
@@ -164,19 +212,19 @@ class MusicManager {
      * Resolve a query/URL and add it to the queue. Joining the voice channel and resolving the
      * song run in parallel, so the first song starts as early as possible.
      */
-    async play({ voiceChannel, textChannel, member, query, file = null, source = config.bot.defaultSource, position = 0, onQueued = null }) {
+    async play({ voiceChannel, textChannel, member, query, file = null, playlist = null, source = config.bot.defaultSource, position = 0, onQueued = null }) {
         const guildId = voiceChannel.guild.id;
         if (this.#remaining(guildId) <= 0) throw this.#queueFull();
         query = aliasQuery(query);
-        const provider = file ? 'upload' : providerOf(query);
-        const search = !file && provider === 'youtube' && !/^https?:\/\//i.test(query);
+        const provider = file ? 'upload' : playlist ? null : providerOf(query);
+        const search = !file && !playlist && provider === 'youtube' && !/^https?:\/\//i.test(query);
         if (!file && source !== 'youtube' && !config.providers.isEnabled(source)) throw new DisTubeError('PROVIDER_DISABLED', config.providers.displayName(source));
         if (!file && source === 'tidal' && !this.tidal.configured) throw new DisTubeError('TIDAL_NOT_CONFIGURED', 'Tidal is not configured');
         if (provider && !(search && source !== 'youtube') && !config.providers.isEnabled(provider)) throw new DisTubeError('PROVIDER_DISABLED', config.providers.displayName(provider));
         if (NSFW_PROVIDERS.has(provider) && !isNsfwChannel(this.getQueue(guildId)?.textChannel || textChannel)) throw new DisTubeError('NSFW_SOURCE', `${provider} needs an age-restricted channel`);
 
         const requestedAt = Date.now();
-        const metadata = { requesterId: member.id, guildId, source };
+        const metadata = { requesterId: member.id, guildId, source: provider === 'tidal' ? 'tidal' : source };
         const existing = this.getQueue(guildId);
         const joining = existing ? null : this.distube.voices.join(voiceChannel).then(() => null, (error) => error);
 
@@ -193,7 +241,7 @@ class MusicManager {
             }
             if (!resolved && search && !config.providers.isEnabled('youtube')) throw new DisTubeError('PROVIDER_DISABLED', config.providers.displayName('youtube'));
             const plugin = file ? this.upload : query.startsWith('phsearch1:') ? this.generic : this.tts.validate(query) ? this.tts : null;
-            resolved ??= await (plugin ? plugin.resolve(file || query, { member, metadata }) : this.distube.handler.resolve(query, { member, metadata }));
+            resolved ??= await (plugin ? plugin.resolve(file || query, { member, metadata }) : this.distube.handler.resolve(playlist || query, { member, metadata }));
         } catch (error) {
             if (joining && !(await joining) && !this.getQueue(guildId)) this.#scheduleLeave(guildId);
             throw error;
@@ -238,6 +286,7 @@ class MusicManager {
             await this.distube.play(voiceChannel, resolved, { member, textChannel, metadata, position });
             const current = this.getQueue(guildId);
             if (current && !current.textChannel && textChannel) current.textChannel = textChannel;
+            if (current && started) current.requesterId = member.id;
             if (current) outcome.position = current.songs.indexOf(first);
             return outcome;
         });
@@ -408,7 +457,7 @@ class MusicManager {
     #scheduleLeave(guildId) {
         const state = this.state(guildId);
         this.#clearLeave(state);
-        if (!config.bot.leaveOnFinishMs) return;
+        if (!config.bot.leaveOnFinishMs || this.stay247.get(guildId)) return;
         state.leave = setTimeout(() => {
             state.leave = null;
             if (!this.getQueue(guildId)) this.distube.voices.leave(guildId);
@@ -431,6 +480,11 @@ class MusicManager {
      */
     async handleVoiceStateUpdate(oldState, newState) {
         const guild = newState.guild || oldState.guild;
+        const stay = this.stay247.get(guild.id);
+        if (stay && newState.id === this.client.user.id && newState.channelId !== stay.voiceChannelId && !this.shuttingDown) {
+            if (newState.channelId) this.stay247.set(guild.id, { voiceChannelId: newState.channelId });
+            else this.stay247.delete(guild.id);
+        }
         const queue = this.getQueue(guild.id);
         if (!queue) return;
         const state = this.state(guild.id);
@@ -439,6 +493,7 @@ class MusicManager {
         if (listeners === 0 && !state.empty && config.bot.leaveOnEmptyMs) {
             // Arm the timer before any await so concurrent voice updates can't start a second one.
             state.empty = setTimeout(async () => {
+                if (this.stay247.get(guild.id)) return;
                 state.empty = null;
                 const current = this.getQueue(guild.id);
                 if (!current || this.listenerCount(guild) > 0) return;
@@ -505,7 +560,7 @@ class MusicManager {
                 const voiceChannel = await guild.channels.fetch(data.voiceChannelId).catch(() => null);
                 const textChannel = data.textChannelId ? await guild.channels.fetch(data.textChannelId).catch(() => null) : null;
                 if (!voiceChannel?.isVoiceBased() || !voiceChannel.joinable) continue;
-                if (!this.listenerCount(guild, voiceChannel.id)) continue;
+                if (!this.listenerCount(guild, voiceChannel.id) && !this.stay247.get(guildId)) continue;
 
                 const songs = this.sessions.buildSongs(data, guild);
                 if (!songs.length) continue;
@@ -517,6 +572,8 @@ class MusicManager {
                     queue.volume = data.volume ?? config.bot.defaultVolume;
                     queue.repeatMode = [0, 1, 2].includes(data.repeatMode) ? data.repeatMode : 0;
                     queue.autoplay = Boolean(data.autoplay);
+                    queue.autoplayMode = data.autoplayMode || null;
+                    queue.requesterId = data.requesterId || null;
                     for (const name of data.filters || []) {
                         if (this.distube.filters[name]) queue.filters.collection.set(name, { name, value: this.distube.filters[name] });
                     }
@@ -533,7 +590,53 @@ class MusicManager {
             }
         }
         if (restored) log.ok(`Restored ${restored} music session(s)`);
+        for (const guildId of this.stay247.keys()) {
+            const guild = this.client.guilds.cache.get(guildId);
+            const channelId = this.stay247.get(guildId)?.voiceChannelId;
+            if (!guild || !channelId || this.distube.voices.get(guildId)) continue;
+            const voiceChannel = await guild.channels.fetch(channelId).catch(() => null);
+            if (voiceChannel?.isVoiceBased() && voiceChannel.joinable) {
+                await this.distube.voices.join(voiceChannel).catch((error) => log.warn(`Could not rejoin ${guild.name} (${guildId}) for 24/7: ${error.message}`));
+            }
+        }
         return restored;
+    }
+
+    async relatedSongs(song, related) {
+        const queue = this.getQueue(song.metadata?.guildId);
+        if (!queue) return related(song);
+        const recent = queue.previousSongs.slice(-50);
+        const fresh = (candidate) => !recent.some((played) => isExactTrackMatch({ title: candidate.name, artist: candidate.uploader?.name }, { title: played.name, artist: played.uploader?.name })
+            || isExactQueryMatch(normalizeTitle(played.name), { title: candidate.name, artist: candidate.uploader?.name }));
+        if (!queue.autoplayMode) {
+            const songs = (await related(song)).filter(fresh);
+            if (songs.length || !song.stream?.playFromSource) return songs;
+            const seed = recent.length ? recent[recent.length - 1 - Math.floor(Math.random() * Math.min(5, recent.length))] : song;
+            const candidates = (await this.deezer.getArtistRadio(normalizeTitle(seed.name), seed.uploader?.name, { metadata: song.metadata })).filter(fresh);
+            return candidates.length ? [candidates[Math.floor(Math.random() * candidates.length)]] : [];
+        }
+
+        const keywords = GENRE_KEYWORDS[queue.autoplayMode] || GENRE_KEYWORDS.random;
+        let results = (await this.youtube.search(keywords[Math.floor(Math.random() * keywords.length)], 15, queue.id)).filter((info) => {
+            const title = info.name.toLowerCase();
+            return info.duration >= 30 && info.duration <= 600 && !NOT_MUSIC.some((word) => title.includes(word))
+                && (title.match(/[\u{1F300}-\u{1F9FF}]/gu) || []).length <= 3 && (title.match(/[[\]【】]/g) || []).length <= 4;
+        });
+        if (!results.length) {
+            results = (await this.youtube.search(keywords[Math.floor(Math.random() * keywords.length)], 10, queue.id)).filter((info) => info.duration >= 30 && info.duration <= 600);
+        }
+        const info = results[Math.floor(Math.random() * results.length)];
+        if (!info) return [];
+        if (config.bot.defaultSource === 'tidal' && this.tidal.configured) {
+            const query = `${normalizeTitle(info.name)} ${info.uploader?.name || ''}`.trim();
+            const songs = await this.tidal.search(query, 5, { metadata: song.metadata }).catch((error) => {
+                log.warn(`Tidal search failed for "${query}": ${error.message}`);
+                return [];
+            });
+            const match = songs.find((candidate) => isExactQueryMatch(query, { title: candidate.name, artist: candidate.uploader?.name }));
+            if (match) return [match];
+        }
+        return [new Song({ ...info, plugin: this.youtube }, { metadata: song.metadata })];
     }
 
     /**

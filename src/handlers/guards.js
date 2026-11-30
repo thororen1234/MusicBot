@@ -2,6 +2,7 @@
 
 const { PermissionFlagsBits, MessageFlags, RESTJSONErrorCodes } = require('discord.js');
 const { isTextChannelInstance } = require('distube');
+const config = require('../config');
 const views = require('../ui/views');
 
 /**
@@ -18,6 +19,7 @@ function checkVoice(interaction, manager, t, { requireQueue = true, join = false
 
     const queue = manager.getQueue(guild.id);
     if (requireQueue && (!queue || !queue.songs.length)) return { error: t('commands.nowplaying.no_track') };
+    if (requireQueue && !canControl(interaction, queue)) return { error: t('buttonhandler.not_authorized') };
 
     if (join && !botChannelId) {
         const permissions = channel.permissionsFor(guild.members.me);
@@ -27,6 +29,13 @@ function checkVoice(interaction, manager, t, { requireQueue = true, join = false
         if (channel.full && !permissions.has(PermissionFlagsBits.MoveMembers)) return { error: t('ui.voice_full') };
     }
     return { channel, queue };
+}
+
+function canControl(interaction, queue) {
+    if (interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) return true;
+    const roles = interaction.member?.roles?.cache;
+    if (config.bot.djRoleId ? roles?.has(config.bot.djRoleId) : roles?.some((role) => role.name.toLowerCase().includes('dj'))) return true;
+    return Boolean(queue.requesterId) && queue.requesterId === interaction.user.id;
 }
 
 /**

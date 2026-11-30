@@ -63,6 +63,7 @@
   },
   "buttonhandler": {
     "processing_error": "İşlem gerçekleştirilirken bir hata oluştu!",
+    "not_authorized": "Müzik kontrollerini yönetme izniniz yok.",
     "music_paused": "Müzik Duraklatıldı",
     "music_resumed": "Müzik Devam Ettirildi",
     "song_skipped_title": "Şarkı Atlandı",

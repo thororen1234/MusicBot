@@ -11,7 +11,7 @@ const log = require('../core/logger').createLogger('play');
 /**
  * Shared by /play and the /search menu.
  */
-async function playFromInteraction(interaction, ctx, query, { next = false, source, file = null } = {}) {
+async function playFromInteraction(interaction, ctx, query, { next = false, source, file = null, playlist = null } = {}) {
     const { t, manager } = ctx;
     const check = checkVoice(interaction, manager, t, { requireQueue: false, join: true });
     if (check.error) return say(interaction, check.error);
@@ -41,6 +41,7 @@ async function playFromInteraction(interaction, ctx, query, { next = false, sour
             member: interaction.member,
             query,
             file,
+            playlist,
             source,
             position: next ? 1 : 0,
             onQueued: answer,
@@ -52,8 +53,8 @@ async function playFromInteraction(interaction, ctx, query, { next = false, sour
         if (error?.errorCode === 'PROVIDER_DISABLED') return say(interaction, t('providers.disabled', { provider: error.message }));
         if (error?.errorCode === 'UPLOAD_TOO_LARGE') return say(interaction, t('uploads.too_large', { max: config.uploads.maxMegabytes }));
         const key = manager.explainError(error, startedAt);
-        if (key === 'errors.unknown') log.error(`Failed to play "${query || file?.name}":`, error);
-        else log.warn(`Failed to play "${query || file?.name}": ${error.message}`);
+        if (key === 'errors.unknown') log.error(`Failed to play "${query || file?.name || playlist?.name}":`, error);
+        else log.warn(`Failed to play "${query || file?.name || playlist?.name}": ${error.message}`);
         return say(interaction, t(key));
     }
 }
