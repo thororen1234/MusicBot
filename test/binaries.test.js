@@ -116,7 +116,7 @@ test('ensureYtDlp installs the onedir build, replaces a broken one, keeps a work
 
         assert.equal(await binaries.updateYtDlp(), null, 'no update check within 24 hours');
         assert.equal(downloads, 2);
-        const marker = path.join(process.env.DATA_DIR, 'yt-dlp.checked');
+        const marker = path.join(process.env.BIN_DIR, 'yt-dlp.checked');
         const old = new Date(Date.now() - 25 * 3600_000);
         fs.utimesSync(marker, old, old);
         // The fake "latest release" check cannot reach GitHub here; the update must fail softly.

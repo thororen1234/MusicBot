@@ -11,7 +11,7 @@ const { extractZip } = require('./unzip');
 
 const BIN_DIR = config.binDir;
 const INSTALL_DIR = path.join(BIN_DIR, 'yt-dlp-dist');
-const UPDATE_MARKER = path.join(config.dataDir, 'yt-dlp.checked');
+const UPDATE_MARKER = path.join(BIN_DIR, 'yt-dlp.checked');
 const UPDATE_INTERVAL_MS = 24 * 3600_000;
 const RELEASES = 'https://github.com/yt-dlp/yt-dlp/releases';
 const DOWNLOAD_BASE = process.env.YTDLP_DOWNLOAD_BASE || `${RELEASES}/latest/download`;
@@ -174,7 +174,7 @@ async function ensureYtDlp() {
 }
 
 async function markChecked() {
-    await fsp.mkdir(config.dataDir, { recursive: true });
+    await fsp.mkdir(BIN_DIR, { recursive: true });
     await fsp.writeFile(UPDATE_MARKER, new Date().toISOString());
 }
 
