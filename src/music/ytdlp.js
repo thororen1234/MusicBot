@@ -113,7 +113,7 @@ function runJson(target, extraArgs = [], { proxy = null, priority = 'high', time
         child.stdout.setEncoding('utf8').on('data', (data) => (stdout += data));
         child.stderr.setEncoding('utf8').on('data', (data) => (stderr += data));
         child.on('error', (error) => {
-            const hint = error.code === 'ENOENT' ? ' (yt-dlp binary not found, run "npm install" or set YTDLP_PATH)' : '';
+            const hint = error.code === 'ENOENT' ? ' (yt-dlp binary not found, run "pnpm install" or set YTDLP_PATH)' : '';
             finish(new YtDlpError(`${error.message}${hint}`));
         });
         child.on('close', (code) => {

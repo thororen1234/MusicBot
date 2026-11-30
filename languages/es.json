@@ -58,7 +58,7 @@
     "queue_completed_desc": "¡Todas las pistas se han reproducido! Usa el comando `/play` para añadir una nueva pista."
   },
   "modalhandler": {
-    "invalid_volume": "¡El volumen debe ser un número entre 0-100!",
+    "invalid_volume": "¡El volumen debe ser un número entre 0-200!",
     "volume_changed_desc": "¡El volumen se ha establecido en **{volume}%**!"
   },
   "buttonhandler": {
@@ -78,7 +78,7 @@
     "songs_shuffled": "¡{count} canciones mezcladas!",
     "minimum_songs_shuffle": "¡Debe haber al menos 2 canciones en la cola para mezclar!",
     "set_volume_title": "Establecer Volumen",
-    "volume_label": "Volumen (0-100)",
+    "volume_label": "Volumen (0-200)",
     "search_expired": "¡Resultados de búsqueda no encontrados o expirados! Por favor, busca de nuevo.",
     "invalid_selection": "¡Selección inválida!",
     "loop_mode_off": "El modo de repetición está ahora **desactivado**",

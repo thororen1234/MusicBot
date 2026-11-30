@@ -58,7 +58,7 @@
     "queue_completed_desc": "所有曲目都已播放！使用 `/play` 指令新增新曲目。"
   },
   "modalhandler": {
-    "invalid_volume": "音量必須是 0-100 之間的數字！",
+    "invalid_volume": "音量必須是 0-200 之間的數字！",
     "volume_changed_desc": "音量已設定為 **{volume}%**！"
   },
   "buttonhandler": {
@@ -78,7 +78,7 @@
     "songs_shuffled": "{count} 首歌曲已隨機播放！",
     "minimum_songs_shuffle": "佇列中必須至少有 2 首歌曲才能隨機播放！",
     "set_volume_title": "設定音量",
-    "volume_label": "音量 (0-100)",
+    "volume_label": "音量 (0-200)",
     "search_expired": "找不到搜尋結果或已過期！請重新搜尋。",
     "invalid_selection": "無效的選擇！",
     "loop_mode_off": "循環模式現已**關閉**",

@@ -58,7 +58,7 @@
     "queue_completed_desc": "すべてのトラックが再生されました！新しいトラックを追加するには `/play` コマンドを使用してください。"
   },
   "modalhandler": {
-    "invalid_volume": "音量は0-100の数値である必要があります！",
+    "invalid_volume": "音量は0-200の数値である必要があります！",
     "volume_changed_desc": "音量が **{volume}%** に設定されました！"
   },
   "buttonhandler": {
@@ -78,7 +78,7 @@
     "songs_shuffled": "{count}曲をシャッフルしました！",
     "minimum_songs_shuffle": "シャッフルするにはキューに最低2曲必要です！",
     "set_volume_title": "音量設定",
-    "volume_label": "音量 (0-100)",
+    "volume_label": "音量 (0-200)",
     "search_expired": "検索結果が見つからないか期限切れです！再度検索してください。",
     "invalid_selection": "無効な選択！",
     "loop_mode_off": "ループモードが**オフ**になりました",

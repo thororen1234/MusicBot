@@ -58,7 +58,7 @@
     "queue_completed_desc": "Toutes les pistes ont été lues! Utilisez la commande `/play` pour ajouter une nouvelle piste."
   },
   "modalhandler": {
-    "invalid_volume": "Le volume doit être un nombre entre 0 et 100!",
+    "invalid_volume": "Le volume doit être un nombre entre 0 et 200!",
     "volume_changed_desc": "Le volume a été réglé sur **{volume}%**!"
   },
   "buttonhandler": {
@@ -78,7 +78,7 @@
     "songs_shuffled": "{count} chansons mélangées!",
     "minimum_songs_shuffle": "Il doit y avoir au moins 2 chansons dans la file pour mélanger!",
     "set_volume_title": "Définir le volume",
-    "volume_label": "Volume (0-100)",
+    "volume_label": "Volume (0-200)",
     "search_expired": "Résultats de recherche introuvables ou expirés! Veuillez rechercher à nouveau.",
     "invalid_selection": "Sélection invalide!",
     "loop_mode_off": "Le mode boucle est maintenant **désactivé**",

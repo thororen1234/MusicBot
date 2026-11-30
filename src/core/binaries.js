@@ -85,6 +85,18 @@ async function download(url, { minBytes = 1024 * 1024 } = {}) {
     return data;
 }
 
+async function renameRetry(from, to) {
+    for (let attempt = 1; ; attempt++) {
+        try {
+            return await fsp.rename(from, to);
+        } catch (error) {
+            // Windows keeps a folder locked for a few seconds after a program in it ran.
+            if (!['EPERM', 'EACCES', 'EBUSY'].includes(error.code) || attempt === 30) throw error;
+            await new Promise((resolve) => setTimeout(resolve, 500));
+        }
+    }
+}
+
 /**
  * Download and unpack yt-dlp into bin/yt-dlp-dist, replacing the previous version only once
  * the new one is known to run.
@@ -106,8 +118,13 @@ async function installYtDlp(asset = ytDlpAsset()) {
         if (!check.ok) throw new Error(`the downloaded yt-dlp does not run: ${check.error}`);
 
         const previous = `${INSTALL_DIR}.old-${process.pid}`;
-        if (fs.existsSync(INSTALL_DIR)) await fsp.rename(INSTALL_DIR, previous);
-        await fsp.rename(staging, INSTALL_DIR);
+        if (fs.existsSync(INSTALL_DIR)) await renameRetry(INSTALL_DIR, previous);
+        try {
+            await renameRetry(staging, INSTALL_DIR);
+        } catch (error) {
+            if (fs.existsSync(previous)) await fsp.rename(previous, INSTALL_DIR);
+            throw error;
+        }
         await fsp.rm(previous, { recursive: true, force: true });
         // Single-file builds used by earlier versions of the bot.
         for (const old of ['yt-dlp', 'yt-dlp.exe']) {
@@ -174,7 +191,7 @@ async function latestYtDlpVersion() {
 
 /**
  * yt-dlp must stay current for YouTube to keep working: check once a day and install a newer
- * version before the shards start (nothing is running yt-dlp at that moment).
+ * version. Runs at start and from a timer while the shards are running.
  */
 async function updateYtDlp() {
     const local = localYtDlpPath();
@@ -195,13 +212,13 @@ async function updateYtDlp() {
         log.ok(`yt-dlp ${version} installed`);
         return version;
     } catch (error) {
-        log.warn(`yt-dlp update check failed (will retry on next start): ${error.message}`);
+        log.warn(`yt-dlp update check failed (will retry later): ${error.message}`);
         return null;
     }
 }
 
 /**
- * ffmpeg: FFMPEG_PATH > ffmpeg-static (installed on demand) > ffmpeg on PATH.
+ * ffmpeg: FFMPEG_PATH > ffmpeg on PATH > ffmpeg-static (installed on demand).
  */
 async function ensureFfmpeg() {
     if (config.ffmpegPath) {
@@ -209,6 +226,8 @@ async function ensureFfmpeg() {
         if (!result.ok) log.error(`FFMPEG_PATH="${config.ffmpegPath}" does not work: ${result.error}`);
         return result.ok ? config.ffmpegPath : null;
     }
+
+    if ((await probe('ffmpeg', ['-version'])).ok) return 'ffmpeg';
 
     let bundled = null;
     try {
@@ -218,7 +237,7 @@ async function ensureFfmpeg() {
     }
     if (bundled) {
         if (!fs.existsSync(bundled)) {
-            // npm may have skipped ffmpeg-static's install script: run it now.
+            // pnpm may have skipped ffmpeg-static's install script: run it now.
             log.info('Downloading ffmpeg...');
             const installer = path.join(path.dirname(require.resolve('ffmpeg-static/package.json')), 'install.js');
             const result = await probe(process.execPath, [installer], 10 * 60_000);
@@ -227,7 +246,6 @@ async function ensureFfmpeg() {
         if (fs.existsSync(bundled) && (await probe(bundled, ['-version'])).ok) return bundled;
     }
 
-    if ((await probe('ffmpeg', ['-version'])).ok) return 'ffmpeg';
     log.error('No working ffmpeg found. Install ffmpeg or set FFMPEG_PATH.');
     return null;
 }

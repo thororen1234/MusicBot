@@ -58,7 +58,7 @@
     "queue_completed_desc": "Alle spor har blitt spilt! Bruk `/play`-kommandoen for å legge til et nytt spor."
   },
   "modalhandler": {
-    "invalid_volume": "Volumet må være et tall mellom 0-100!",
+    "invalid_volume": "Volumet må være et tall mellom 0-200!",
     "volume_changed_desc": "Volumet er satt til **{volume}%**!"
   },
   "buttonhandler": {
@@ -78,7 +78,7 @@
     "songs_shuffled": "{count} sanger blandet!",
     "minimum_songs_shuffle": "Det må være minst 2 sanger i køen for å blande!",
     "set_volume_title": "Sett Volum",
-    "volume_label": "Volum (0-100)",
+    "volume_label": "Volum (0-200)",
     "search_expired": "Søkeresultater ikke funnet eller utløpt! Vennligst søk igjen.",
     "invalid_selection": "Ugyldig valg!",
     "loop_mode_off": "Gjentagelsesmodus er nå **av**",

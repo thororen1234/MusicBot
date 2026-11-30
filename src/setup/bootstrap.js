@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * First startup step: Node.js version and npm packages. Uses only Node built-ins because it
- * runs before (or instead of) `npm install`.
+ * First startup step: Node.js version and packages. Uses only Node built-ins because it
+ * runs before (or instead of) `pnpm install`.
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -27,7 +27,7 @@ function nodeVersionOk(version = process.versions.node) {
  */
 function dependencyFingerprint(root = ROOT) {
     const hash = crypto.createHash('sha256');
-    for (const file of ['package.json', 'package-lock.json']) {
+    for (const file of ['package.json', 'pnpm-lock.yaml']) {
         const full = path.join(root, file);
         if (fs.existsSync(full)) hash.update(fs.readFileSync(full));
     }
@@ -62,15 +62,16 @@ function needsInstall(root = ROOT) {
     return !fs.existsSync(marker) || fs.readFileSync(marker, 'utf8') !== dependencyFingerprint(root);
 }
 
-function runNpmInstall(root = ROOT) {
-    const args = ['install', '--no-audit', '--no-fund'];
-    // When started through npm, reuse that npm; otherwise call npm from PATH.
-    const npmCli = process.env.npm_execpath;
-    const result = npmCli && npmCli.endsWith('.js')
-        ? spawnSync(process.execPath, [npmCli, ...args], { cwd: root, stdio: 'inherit' })
-        : spawnSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', args, { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
-    if (result.error) return { ok: false, error: result.error.code === 'ENOENT' ? 'npm was not found' : result.error.message };
-    return { ok: result.status === 0, error: result.status === 0 ? null : `npm install exited with code ${result.status}` };
+function runPnpmInstall(root = ROOT) {
+    const args = ['install'];
+    // When started through pnpm, reuse that pnpm; otherwise call pnpm from PATH.
+    const pnpm = process.env.npm_execpath || '';
+    let result;
+    if (/pnpm\.c?js$/.test(pnpm)) result = spawnSync(process.execPath, [pnpm, ...args], { cwd: root, stdio: 'inherit' });
+    else if (/pnpm(\.exe)?$/.test(pnpm)) result = spawnSync(pnpm, args, { cwd: root, stdio: 'inherit' });
+    else result = spawnSync('pnpm', args, { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
+    if (result.error) return { ok: false, error: result.error.code === 'ENOENT' ? 'pnpm was not found (install it with: npm install -g pnpm)' : result.error.message };
+    return { ok: result.status === 0, error: result.status === 0 ? null : `pnpm install exited with code ${result.status}` };
 }
 
 function run(root = ROOT) {
@@ -87,21 +88,21 @@ function run(root = ROOT) {
     report.ok(`Node.js ${process.versions.node}`);
 
     if (needsInstall(root)) {
-        report.info('Installing / updating npm packages (first start or after an update)...');
-        const result = runNpmInstall(root);
+        report.info('Installing / updating packages (first start or after an update)...');
+        const result = runPnpmInstall(root);
         const missing = missingPackages(root);
         if (!result.ok || missing.length) {
-            report.fail('npm packages could not be installed', [
+            report.fail('Packages could not be installed', [
                 result.error || `Missing: ${missing.join(', ')}`,
                 'Check your internet connection, then run these commands in the bot folder:',
                 process.platform === 'win32' ? '  rmdir /s /q node_modules' : '  rm -rf node_modules',
-                '  npm install',
+                '  pnpm install',
             ]);
             report.stop(1);
         }
         fs.writeFileSync(markerFile(root), dependencyFingerprint(root));
     }
-    report.ok('npm packages');
+    report.ok('Packages');
 }
 
 module.exports = { run, nodeVersionOk, needsInstall, missingPackages, dependencyFingerprint, markerFile };

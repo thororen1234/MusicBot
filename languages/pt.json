@@ -58,7 +58,7 @@
     "queue_completed_desc": "Todas as faixas foram reproduzidas! Usa o comando `/play` para adicionar uma nova faixa."
   },
   "modalhandler": {
-    "invalid_volume": "O volume deve ser um número entre 0-100!",
+    "invalid_volume": "O volume deve ser um número entre 0-200!",
     "volume_changed_desc": "O volume foi definido para **{volume}%**!"
   },
   "buttonhandler": {
@@ -78,7 +78,7 @@
     "songs_shuffled": "{count} músicas baralhadas!",
     "minimum_songs_shuffle": "Deve haver pelo menos 2 músicas na fila para baralhar!",
     "set_volume_title": "Definir Volume",
-    "volume_label": "Volume (0-100)",
+    "volume_label": "Volume (0-200)",
     "search_expired": "Resultados da pesquisa não encontrados ou expirados! Por favor pesquisa novamente.",
     "invalid_selection": "Seleção inválida!",
     "loop_mode_off": "O modo de repetição está agora **desligado**",

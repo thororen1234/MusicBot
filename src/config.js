@@ -61,13 +61,66 @@ const config = {
         supportServer: env('SUPPORT_SERVER'),
         website: env('WEBSITE'),
         defaultLanguage: env('DEFAULT_LANGUAGE', 'en'),
-        defaultVolume: int('DEFAULT_VOLUME', 100, { min: 1, max: 100 }),
-        maxVolume: 100,
+        defaultVolume: int('DEFAULT_VOLUME', 100, { min: 1, max: 200 }),
+        maxVolume: 200,
         maxQueueSize: int('MAX_QUEUE_SIZE', 500, { min: 1 }),
         maxPlaylistSize: int('MAX_PLAYLIST_SIZE', 200, { min: 1 }),
         leaveOnEmptyMs: int('LEAVE_ON_EMPTY', 60, { min: 0 }) * 1000,
-        leaveOnFinishMs: int('LEAVE_ON_FINISH', 120, { min: 0 }) * 1000,
+        leaveOnFinishMs: int('LEAVE_ON_FINISH', int('QUEUE_END_TIMEOUT', 120, { min: 0 }), { min: 0 }) * 1000,
         panelRefreshMs: int('PANEL_REFRESH', 20, { min: 0 }) * 1000,
+        prefix: process.env.PREFIX === undefined ? '!!' : process.env.PREFIX.trim(),
+        defaultSource: ['tidal', 'soundcloud'].includes(env('DEFAULT_SOURCE').toLowerCase()) ? env('DEFAULT_SOURCE').toLowerCase() : 'youtube',
+        djRoleId: env('DJ_ROLE_ID') || null,
+    },
+
+    songlink: {
+        apiUrl: env('SONGLINK_API_URL').replace(/\/+$/, ''),
+        apiKey: env('SONGLINK_API_KEY'),
+    },
+
+    tidal: {
+        url: env('TIDAL_SUBSONIC_URL').replace(/\/+$/, ''),
+        username: env('TIDAL_SUBSONIC_USER'),
+        password: env('TIDAL_SUBSONIC_PASSWORD'),
+    },
+
+    floweryTts: {
+        apiUrl: env('FLOWERY_TTS_API_URL', 'https://api.flowery.pw/v1/tts').replace(/\/+$/, ''),
+        voice: env('FLOWERY_TTS_VOICE', 'Andrew'),
+        translate: bool('FLOWERY_TTS_TRANSLATE'),
+        silence: int('FLOWERY_TTS_SILENCE', 0, { min: 0, max: 10000 }),
+        speed: Math.min(10, Math.max(0.5, Number.parseFloat(env('FLOWERY_TTS_SPEED')) || 1)),
+        audioFormat: env('FLOWERY_TTS_AUDIO_FORMAT', 'mp3'),
+    },
+
+    speechTts: {
+        language: env('GOOGLE_TTS_LANGUAGE', 'en-AU'),
+    },
+
+    uploads: {
+        maxMegabytes: int('MAX_UPLOAD_SIZE_MB', 25, { min: 1 }),
+        get maxBytes() {
+            return this.maxMegabytes * 1024 * 1024;
+        },
+    },
+
+    providers: {
+        disabled: new Set(list('DISABLED_PROVIDERS').map((provider) => provider.toLowerCase())),
+        isEnabled(provider) {
+            return !this.disabled.has(String(provider || '').trim().toLowerCase());
+        },
+        displayName(provider) {
+            const names = {
+                applemusic: 'Apple Music', clypit: 'Clyp.it', flowerytts: 'Flowery TTS',
+                getyarn: 'getyarn', jiosaavn: 'JioSaavn', ocremix: 'OC Remix',
+                pornhub: 'Pornhub', qobuz: 'Qobuz', soundgasm: 'Soundgasm',
+                soundcloud: 'SoundCloud', speechtts: 'Google TTS',
+                streamdeck: 'Stream Deck audio', tiktok: 'TikTok', upload: 'File uploads', vk: 'VK Music',
+                yandex: 'Yandex Music', youtube: 'YouTube',
+            };
+            const normalized = String(provider || '').trim().toLowerCase();
+            return names[normalized] || normalized.replace(/\b\w/g, (letter) => letter.toUpperCase());
+        },
     },
 
     spotify: {

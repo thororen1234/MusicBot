@@ -58,7 +58,7 @@
     "queue_completed_desc": "Alle numre er blevet afspillet! Brug kommandoen `/play` for at tilføje et nyt nummer."
   },
   "modalhandler": {
-    "invalid_volume": "Lydstyrken skal være et tal mellem 0-100!",
+    "invalid_volume": "Lydstyrken skal være et tal mellem 0-200!",
     "volume_changed_desc": "Lydstyrke er sat til **{volume}%**!"
   },
   "buttonhandler": {
@@ -78,7 +78,7 @@
     "songs_shuffled": "{count} sange blandet!",
     "minimum_songs_shuffle": "Der skal være mindst 2 sange i køen for at blande!",
     "set_volume_title": "Indstil Lydstyrke",
-    "volume_label": "Lydstyrke (0-100)",
+    "volume_label": "Lydstyrke (0-200)",
     "search_expired": "Søgeresultater ikke fundet eller udløbet! Venligst søg igen.",
     "invalid_selection": "Ugyldigt valg!",
     "loop_mode_off": "Gentagelsestilstand er nu **deaktiveret**",

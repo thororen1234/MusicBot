@@ -1,6 +1,7 @@
 'use strict';
 
 const fs = require('node:fs');
+const { spawnSync } = require('child_process');
 const { DisTube, DisTubeError, Events: DisTubeEvents, Playlist, RepeatMode, isNsfwChannel } = require('distube');
 const { SpotifyPlugin } = require('@distube/spotify');
 const { RESTJSONErrorCodes } = require('discord.js');
@@ -17,10 +18,12 @@ const SESSION_SAVE_INTERVAL_MS = 15_000;
 const PANEL_DEBOUNCE_MS = 750;
 
 /**
- * ffmpeg: FFMPEG_PATH > ffmpeg-static (if installed) > ffmpeg on PATH.
+ * ffmpeg: FFMPEG_PATH > ffmpeg on PATH > ffmpeg-static (if installed).
  */
 function resolveFfmpeg() {
     if (config.ffmpegPath) return config.ffmpegPath;
+    const system = spawnSync('ffmpeg', ['-version'], { stdio: 'ignore', windowsHide: true });
+    if (!system.error && system.status === 0) return 'ffmpeg';
     try {
         const bundled = require('ffmpeg-static');
         if (bundled && fs.existsSync(bundled)) return bundled;

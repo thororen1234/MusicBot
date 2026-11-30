@@ -1,6 +1,6 @@
 'use strict';
 
-// Force (re)registration of slash commands: npm run deploy
+// Force (re)registration of slash commands: pnpm run deploy
 const { deployCommands } = require('../src/deploy');
 
 deployCommands({ force: true }).catch((error) => {

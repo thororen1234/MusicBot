@@ -58,7 +58,7 @@
     "queue_completed_desc": "Alle tracks zijn afgespeeld! Gebruik het `/play` commando om een nieuwe track toe te voegen."
   },
   "modalhandler": {
-    "invalid_volume": "Volume moet een getal tussen 0-100 zijn!",
+    "invalid_volume": "Volume moet een getal tussen 0-200 zijn!",
     "volume_changed_desc": "Het volume is ingesteld op **{volume}%**!"
   },
   "buttonhandler": {
@@ -78,7 +78,7 @@
     "songs_shuffled": "{count} nummers geschud!",
     "minimum_songs_shuffle": "Er moeten minimaal 2 nummers in de wachtrij staan om te schudden!",
     "set_volume_title": "Volume Instellen",
-    "volume_label": "Volume (0-100)",
+    "volume_label": "Volume (0-200)",
     "search_expired": "Zoekresultaten niet gevonden of verlopen! Zoek opnieuw.",
     "invalid_selection": "Ongeldige selectie!",
     "loop_mode_off": "Herhaalmodus is nu **uitgeschakeld**",

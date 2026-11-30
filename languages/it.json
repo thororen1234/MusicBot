@@ -58,7 +58,7 @@
     "queue_completed_desc": "Tutte le tracce sono state riprodotte! Usa il comando `/play` per aggiungere una nuova traccia."
   },
   "modalhandler": {
-    "invalid_volume": "Il volume deve essere un numero tra 0-100!",
+    "invalid_volume": "Il volume deve essere un numero tra 0-200!",
     "volume_changed_desc": "Il volume è stato impostato al **{volume}%**!"
   },
   "buttonhandler": {
@@ -78,7 +78,7 @@
     "songs_shuffled": "{count} canzoni mescolate!",
     "minimum_songs_shuffle": "Devono esserci almeno 2 canzoni nella coda per mescolare!",
     "set_volume_title": "Imposta Volume",
-    "volume_label": "Volume (0-100)",
+    "volume_label": "Volume (0-200)",
     "search_expired": "Risultati di ricerca non trovati o scaduti! Cerca di nuovo.",
     "invalid_selection": "Selezione non valida!",
     "loop_mode_off": "La modalità ripeti è ora **disattivata**",

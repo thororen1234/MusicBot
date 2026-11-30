@@ -58,7 +58,7 @@
     "queue_completed_desc": "All tracks have been played! Use the `/play` command to add a new track."
   },
   "modalhandler": {
-    "invalid_volume": "Volume must be a number between 0-100!",
+    "invalid_volume": "Volume must be a number between 0-200!",
     "volume_changed_desc": "Volume has been set to **{volume}%**!"
   },
   "buttonhandler": {
@@ -78,7 +78,7 @@
     "songs_shuffled": "{count} songs shuffled!",
     "minimum_songs_shuffle": "There must be at least 2 songs in the queue to shuffle!",
     "set_volume_title": "Set Volume",
-    "volume_label": "Volume (0-100)",
+    "volume_label": "Volume (0-200)",
     "search_expired": "Search results not found or expired! Please search again.",
     "invalid_selection": "Invalid selection!",
     "loop_mode_off": "Loop mode is now **disabled**",

@@ -4,7 +4,7 @@
  * End-to-end audio pipeline with the real yt-dlp and ffmpeg binaries:
  * local HTTP audio file -> yt-dlp (our exact arguments) -> DisTube stream -> ffmpeg PCM output.
  * Runs when YTDLP_E2E points to a real yt-dlp binary, e.g.
- *   YTDLP_E2E=$(which yt-dlp) npm test
+ *   YTDLP_E2E=$(which yt-dlp) pnpm test
  */
 require('./helpers');
 const real = process.env.YTDLP_E2E;

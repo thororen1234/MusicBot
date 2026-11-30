@@ -58,7 +58,7 @@
     "queue_completed_desc": "Kaikki kappaleet on soitettu! Käytä komentoa `/play` lisätäksesi uuden kappaleen."
   },
   "modalhandler": {
-    "invalid_volume": "Äänenvoimakkuuden täytyy olla numero väliltä 0-100!",
+    "invalid_volume": "Äänenvoimakkuuden täytyy olla numero väliltä 0-200!",
     "volume_changed_desc": "Äänenvoimakkuus on asetettu arvoon **{volume}%**!"
   },
   "buttonhandler": {
@@ -78,7 +78,7 @@
     "songs_shuffled": "{count} kappaletta sekoitettu!",
     "minimum_songs_shuffle": "Jonossa täytyy olla vähintään 2 kappaletta sekoitettavaksi!",
     "set_volume_title": "Aseta äänenvoimakkuus",
-    "volume_label": "Äänenvoimakkuus (0-100)",
+    "volume_label": "Äänenvoimakkuus (0-200)",
     "search_expired": "Hakutuloksia ei löytynyt tai ne ovat vanhentuneet! Etsi uudelleen.",
     "invalid_selection": "Virheellinen valinta!",
     "loop_mode_off": "Toistotila on nyt **pois päältä**",

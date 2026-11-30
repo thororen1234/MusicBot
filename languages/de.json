@@ -58,7 +58,7 @@
     "queue_completed_desc": "Alle Tracks wurden abgespielt! Verwenden Sie den Befehl `/play`, um einen neuen Track hinzuzufügen."
   },
   "modalhandler": {
-    "invalid_volume": "Die Lautstärke muss eine Zahl zwischen 0-100 sein!",
+    "invalid_volume": "Die Lautstärke muss eine Zahl zwischen 0-200 sein!",
     "volume_changed_desc": "Lautstärke wurde auf **{volume}%** gesetzt!"
   },
   "buttonhandler": {
@@ -78,7 +78,7 @@
     "songs_shuffled": "{count} Songs gemischt!",
     "minimum_songs_shuffle": "Es müssen mindestens 2 Songs in der Warteschlange sein, um zu mischen!",
     "set_volume_title": "Lautstärke Einstellen",
-    "volume_label": "Lautstärke (0-100)",
+    "volume_label": "Lautstärke (0-200)",
     "search_expired": "Suchergebnisse nicht gefunden oder abgelaufen! Bitte suchen Sie erneut.",
     "invalid_selection": "Ungültige Auswahl!",
     "loop_mode_off": "Schleifenmodus ist jetzt **deaktiviert**",

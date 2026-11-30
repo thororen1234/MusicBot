@@ -58,7 +58,7 @@
     "queue_completed_desc": "所有曲目都已播放！使用 `/play` 命令添加新曲目。"
   },
   "modalhandler": {
-    "invalid_volume": "音量必须是 0-100 之间的数字！",
+    "invalid_volume": "音量必须是 0-200 之间的数字！",
     "volume_changed_desc": "音量已设置为 **{volume}%**！"
   },
   "buttonhandler": {
@@ -78,7 +78,7 @@
     "songs_shuffled": "{count} 首歌曲已随机播放！",
     "minimum_songs_shuffle": "队列中必须至少有 2 首歌曲才能随机播放！",
     "set_volume_title": "设置音量",
-    "volume_label": "音量 (0-100)",
+    "volume_label": "音量 (0-200)",
     "search_expired": "找不到搜索结果或已过期！请重新搜索。",
     "invalid_selection": "无效的选择！",
     "loop_mode_off": "循环模式现已**关闭**",

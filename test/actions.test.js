@@ -73,11 +73,12 @@ test('loop cycles Off -> Song -> Queue -> Off and accepts explicit modes', () =>
 
 test('volume validation', () => {
     const q = fakeQueue();
-    assert.equal(actions.setVolume(q, t, 150).ok, false);
+    assert.equal(actions.setVolume(q, t, 201).ok, false);
     assert.equal(actions.setVolume(q, t, -1).ok, false);
     assert.equal(actions.setVolume(q, t, 1.5).ok, false);
     assert.equal(actions.setVolume(q, t, NaN).ok, false);
     assert.equal(actions.setVolume(q, t, 0).ok, true);
+    assert.equal(actions.setVolume(q, t, 200).ok, true);
     assert.equal(actions.setVolume(q, t, 100).ok, true);
     assert.equal(q.volume, 100);
 });

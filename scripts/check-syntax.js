@@ -1,6 +1,6 @@
 'use strict';
 
-// Syntax-check every source file without starting the bot: npm run check
+// Syntax-check every source file without starting the bot: pnpm run check
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');

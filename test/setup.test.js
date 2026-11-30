@@ -11,7 +11,7 @@ const preflight = require('../src/setup/preflight');
 function fakeProject(deps = {}) {
     const root = fs.mkdtempSync(path.join(process.env.DATA_DIR, 'project-'));
     fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'x', dependencies: deps }));
-    fs.writeFileSync(path.join(root, 'package-lock.json'), JSON.stringify({ lockfileVersion: 3, v: 1 }));
+    fs.writeFileSync(path.join(root, 'pnpm-lock.yaml'), "lockfileVersion: '9.0'\nv: 1\n");
     return root;
 }
 
@@ -41,8 +41,8 @@ test('packages are reinstalled when missing or when package files changed (after
     fs.writeFileSync(bootstrap.markerFile(root), bootstrap.dependencyFingerprint(root));
     assert.equal(bootstrap.needsInstall(root), false);
 
-    fs.writeFileSync(path.join(root, 'package-lock.json'), JSON.stringify({ lockfileVersion: 3, v: 2 }));
-    assert.equal(bootstrap.needsInstall(root), true, 'a changed lockfile (git pull) triggers npm install');
+    fs.writeFileSync(path.join(root, 'pnpm-lock.yaml'), "lockfileVersion: '9.0'\nv: 2\n");
+    assert.equal(bootstrap.needsInstall(root), true, 'a changed lockfile (git pull) triggers pnpm install');
 });
 
 test('the real project has all its packages installed', () => {

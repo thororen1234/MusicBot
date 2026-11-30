@@ -58,7 +58,7 @@
     "queue_completed_desc": "Wszystkie utwory zostały odtworzone! Użyj polecenia `/play`, aby dodać nowy utwór."
   },
   "modalhandler": {
-    "invalid_volume": "Głośność musi być liczbą między 0-100!",
+    "invalid_volume": "Głośność musi być liczbą między 0-200!",
     "volume_changed_desc": "Głośność została ustawiona na **{volume}%**!"
   },
   "buttonhandler": {
@@ -78,7 +78,7 @@
     "songs_shuffled": "{count} piosenek pomieszanych!",
     "minimum_songs_shuffle": "W kolejce musi być co najmniej 2 piosenki, aby je pomieszać!",
     "set_volume_title": "Ustaw Głośność",
-    "volume_label": "Głośność (0-100)",
+    "volume_label": "Głośność (0-200)",
     "search_expired": "Wyniki wyszukiwania nie znalezione lub wygasłe! Proszę wyszukaj ponownie.",
     "invalid_selection": "Nieprawidłowy wybór!",
     "loop_mode_off": "Tryb pętli jest teraz **wyłączony**",

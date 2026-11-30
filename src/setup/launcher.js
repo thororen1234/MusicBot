@@ -7,6 +7,7 @@ const config = require('../config');
 const logger = require('../core/logger');
 const { deployCommands } = require('../deploy');
 const preflight = require('./preflight');
+const binaries = require('../core/binaries');
 const { StreamRelay } = require('../music/relay');
 
 const log = logger.createLogger('manager');
@@ -84,6 +85,7 @@ async function main() {
         timeout: config.sharding.spawnTimeout,
     });
     log.ok(`${manager.shards.size} shard(s) running`);
+    setInterval(() => binaries.updateYtDlp(), 3600_000).unref();
 }
 
 module.exports = {

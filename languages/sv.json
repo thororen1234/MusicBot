@@ -58,7 +58,7 @@
     "queue_completed_desc": "Alla spår har spelats! Använd `/play`-kommandot för att lägga till ett nytt spår."
   },
   "modalhandler": {
-    "invalid_volume": "Volymen måste vara ett tal mellan 0-100!",
+    "invalid_volume": "Volymen måste vara ett tal mellan 0-200!",
     "volume_changed_desc": "Volymen har ställts in till **{volume}%**!"
   },
   "buttonhandler": {
@@ -78,7 +78,7 @@
     "songs_shuffled": "{count} låtar blandade!",
     "minimum_songs_shuffle": "Det måste finnas minst 2 låtar i kön för att blanda!",
     "set_volume_title": "Ställ In Volym",
-    "volume_label": "Volym (0-100)",
+    "volume_label": "Volym (0-200)",
     "search_expired": "Sökresultat hittades inte eller har gått ut! Vänligen sök igen.",
     "invalid_selection": "Ogiltigt val!",
     "loop_mode_off": "Upprepningsläge är nu **avstängt**",

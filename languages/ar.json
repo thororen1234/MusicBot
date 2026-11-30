@@ -58,7 +58,7 @@
     "queue_completed_desc": "تم تشغيل جميع المسارات! استخدم أمر `/play` لإضافة مسار جديد."
   },
   "modalhandler": {
-    "invalid_volume": "يجب أن يكون مستوى الصوت رقماً بين 0-100!",
+    "invalid_volume": "يجب أن يكون مستوى الصوت رقماً بين 0-200!",
     "volume_changed_desc": "تم تعيين مستوى الصوت إلى **{volume}%**!"
   },
   "buttonhandler": {
@@ -78,7 +78,7 @@
     "songs_shuffled": "تم خلط {count} أغنية!",
     "minimum_songs_shuffle": "يجب أن يكون هناك أغنيتان على الأقل في قائمة الانتظار للخلط!",
     "set_volume_title": "ضبط مستوى الصوت",
-    "volume_label": "مستوى الصوت (0-100)",
+    "volume_label": "مستوى الصوت (0-200)",
     "search_expired": "لم يتم العثور على نتائج البحث أو انتهت صلاحيتها! يرجى البحث مرة أخرى.",
     "invalid_selection": "اختيار غير صالح!",
     "loop_mode_off": "وضع التكرار **متوقف** الآن",

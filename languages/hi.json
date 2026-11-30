@@ -58,7 +58,7 @@
     "queue_completed_desc": "सभी ट्रैक चलाए जा चुके हैं! नया ट्रैक जोड़ने के लिए `/play` कमांड का उपयोग करें।"
   },
   "modalhandler": {
-    "invalid_volume": "वॉल्यूम 0-100 के बीच एक संख्या होनी चाहिए!",
+    "invalid_volume": "वॉल्यूम 0-200 के बीच एक संख्या होनी चाहिए!",
     "volume_changed_desc": "वॉल्यूम **{volume}%** पर सेट कर दिया गया है!"
   },
   "buttonhandler": {
@@ -78,7 +78,7 @@
     "songs_shuffled": "{count} गाने शफल किए गए!",
     "minimum_songs_shuffle": "शफल करने के लिए कतार में कम से कम 2 गाने होने चाहिए!",
     "set_volume_title": "वॉल्यूम सेट करें",
-    "volume_label": "वॉल्यूम (0-100)",
+    "volume_label": "वॉल्यूम (0-200)",
     "search_expired": "खोज परिणाम नहीं मिले या समाप्त हो गए! कृपया फिर से खोजें।",
     "invalid_selection": "अमान्य चयन!",
     "loop_mode_off": "लूप मोड अब **बंद** है",
