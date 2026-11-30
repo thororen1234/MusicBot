@@ -47,6 +47,7 @@ async function playFromInteraction(interaction, ctx, query, { next = false } = {
         return null;
     } catch (error) {
         if (error?.errorCode === 'QUEUE_FULL') return say(interaction, t('ui.queue_full', { max: config.bot.maxQueueSize }));
+        if (error?.errorCode === 'PROVIDER_DISABLED') return say(interaction, t('providers.disabled', { provider: error.message }));
         const key = manager.explainError(error, startedAt);
         if (key === 'errors.unknown') log.error(`Failed to play "${query}":`, error);
         else log.warn(`Failed to play "${query}": ${error.message}`);

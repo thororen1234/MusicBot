@@ -92,6 +92,28 @@ test('play() surfaces resolve errors and voice join errors', async () => {
     await assert.rejects(manager.play({ voiceChannel: { guild: { id: ids.guild } }, member: fakeMember(), query: 'x' }), /VOICE_CONNECT_FAILED/);
 });
 
+test('play() refuses disabled providers and NSFW sources outside NSFW channels, and resolves aliases', async () => {
+    const config = require('../src/config');
+    const { manager } = setup();
+    manager.distube.voices.join = async () => undefined;
+    const resolved = [];
+    manager.distube.handler.resolve = async (query) => { resolved.push(query); return makeSong(1); };
+    manager.generic.resolve = async (query) => { resolved.push(`generic:${query}`); return makeSong(2, { ageRestricted: true }); };
+    manager.distube.play = async () => undefined;
+    const voiceChannel = { guild: { id: ids.guild } };
+    const textChannel = (nsfw) => ({ id: ids.text, guildId: ids.guild, type: 0, nsfw, send: async () => undefined, isThread: () => false });
+    config.providers.disabled.add('mixcloud');
+    try {
+        await assert.rejects(manager.play({ voiceChannel, member: fakeMember(), query: 'https://www.mixcloud.com/a/b/' }), (e) => e.errorCode === 'PROVIDER_DISABLED' && e.message === 'Mixcloud');
+    } finally {
+        config.providers.disabled.delete('mixcloud');
+    }
+    await assert.rejects(manager.play({ voiceChannel, textChannel: textChannel(false), member: fakeMember(), query: 'phsearch:x' }), (e) => e.errorCode === 'NSFW_SOURCE');
+    await manager.play({ voiceChannel, textChannel: textChannel(true), member: fakeMember(), query: 'phsearch: x y' });
+    await manager.play({ voiceChannel, member: fakeMember(), query: 'ocr01234' });
+    assert.deepEqual(resolved, ['generic:phsearch1:x y', 'https://ocremix.org/remix/OCR01234']);
+});
+
 test('prefetchNext warms the next song (direct and Spotify-style)', async () => {
     const { manager } = setup();
     const calls = [];

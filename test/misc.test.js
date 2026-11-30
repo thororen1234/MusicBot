@@ -22,8 +22,17 @@ test('errors map to helpful translation keys', () => {
         [new DisTubeError('FFMPEG_EXITED', 1), 'errors.stream_failed'],
         [new Error('???'), 'errors.unknown'],
         [undefined, 'errors.unknown'],
+        [new DisTubeError('TIDAL_FAILED', 'Tidal getSong failed (fetch failed: ETIMEDOUT)'), 'tidal.failed'],
+        [new DisTubeError('SONGLINK_NOT_FOUND', 'SongLink lookup failed (404)'), 'songlink.not_found'],
+        [new DisTubeError('PROVIDER_DISABLED', 'YouTube'), 'providers.disabled'],
+        [new DisTubeError('NSFW_SOURCE', 'x'), 'providers.nsfw_only'],
     ];
     for (const [error, key] of cases) assert.equal(errorKey(error), key, String(error?.message));
+    const en = require('../languages/en.json');
+    const lookup = (key) => key.split('.').reduce((node, part) => node?.[part], en);
+    for (const code of ['TIDAL_AUTH_FAILED', 'TIDAL_NOT_FOUND', 'TIDAL_FAILED', 'SONGLINK_INVALID_KEY', 'SONGLINK_NOT_FOUND', 'SONGLINK_ALBUM_UNSUPPORTED', 'SONGLINK_PLATFORM_UNAVAILABLE', 'SONGLINK_FAILED', 'PROVIDER_DISABLED', 'NSFW_SOURCE']) {
+        assert.equal(typeof lookup(errorKey(new DisTubeError(code, 'x'))), 'string', code);
+    }
 });
 
 test('a YouTube block is reported instead of a misleading "no results"', () => {

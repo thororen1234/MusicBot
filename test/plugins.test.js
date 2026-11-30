@@ -4,7 +4,7 @@ const { fakeMember } = require('./helpers');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Playlist, Song } = require('distube');
-const { YouTubePlugin, GenericPlugin, parseYouTubeUrl, youtubeInfo, streamTtl } = require('../src/music/plugins');
+const { YouTubePlugin, GenericPlugin, RelayedSoundCloudPlugin, parseYouTubeUrl, youtubeInfo, streamTtl } = require('../src/music/plugins');
 
 const VIDEO = 'dQw4w9WgXcQ';
 const streamUrl = (id) => `https://rr1.googlevideo.com/videoplayback?id=${id}&expire=${Math.floor(Date.now() / 1000) + 6 * 3600}`;
@@ -51,6 +51,8 @@ test('parseYouTubeUrl handles every common URL shape', () => {
         ['https://www.youtube.com/playlist?list=PL1234567890', { type: 'playlist', id: 'PL1234567890' }],
         [`https://www.youtube.com/watch?v=${VIDEO}&list=PL1234567890`, { type: 'playlist', id: 'PL1234567890' }],
         [`https://www.youtube.com/watch?v=${VIDEO}&list=RD${VIDEO}`, { type: 'video', id: VIDEO }],
+        ['https://music.youtube.com/browse/VLPL1234567890', { type: 'playlist', id: 'PL1234567890' }],
+        ['https://music.youtube.com/browse/MPREb_abc123', { type: 'album', id: 'MPREb_abc123' }],
         ['https://www.youtube.com/channel/abc', null],
         ['https://soundcloud.com/a/b', null],
         ['not a url', null],
@@ -244,4 +246,44 @@ test('after 3 refused YouTube streams, SoundCloud is used directly for a while',
     plugin.skipYouTubeUntil = Date.now() - 1;
     await plugin.getStreamURL(song());
     assert.equal(relay.registered.length, 4, 'YouTube is tried again after the pause');
+});
+
+test('YouTube Music album pages resolve through yt-dlp as playlists', async () => {
+    const runner = fakeRunner(() => ({ id: 'OLAK5uy_x', title: 'Album', entries: [{ id: VIDEO, title: 'One' }] }));
+    const plugin = new YouTubePlugin({ runner, relay: fakeRelay() });
+    const playlist = await plugin.resolve('https://music.youtube.com/browse/MPREb_abc123', { member: fakeMember() });
+    assert.equal(runner.calls[0].target, 'https://music.youtube.com/browse/MPREb_abc123');
+    assert.equal(playlist.url, 'https://music.youtube.com/browse/MPREb_abc123');
+    assert.equal(playlist.songs.length, 1);
+});
+
+test('SoundCloud profiles go to yt-dlp, previews are skipped in search and play the full song from YouTube', async () => {
+    const relay = fakeRelay();
+    const plugin = new RelayedSoundCloudPlugin({ relay });
+    assert.equal(plugin.validate('https://soundcloud.com/artist/song'), true);
+    assert.equal(plugin.validate('https://soundcloud.com/artist/sets/album'), true);
+    assert.equal(plugin.validate('https://soundcloud.com/artist'), false);
+    assert.equal(plugin.validate('https://soundcloud.com/artist/tracks'), false);
+
+    const scSong = (duration) => new Song({ plugin, source: 'soundcloud', playFromSource: true, id: String(duration), name: 'Song', url: 'https://soundcloud.com/artist/song', duration, uploader: { name: 'Label' } });
+    plugin.search = async () => [scSong(30), scSong(200)];
+    assert.equal((await plugin.searchSong('song', {})).duration, 200);
+
+    const streamed = [];
+    plugin.soundcloud.util = {
+        resolveTrack: async () => ({ title: 'Song', policy: 'SNIP', publisher_metadata: { artist: 'Artist' }, media: { transcodings: [{ snipped: true }] } }),
+        streamLink: async (track) => { streamed.push(track); return 'https://cf-media.sndcdn.com/x'; },
+    };
+    const searches = [];
+    plugin.youtube = { searchInfo: async (query) => { searches.push(query); return fullInfo(VIDEO, { format_id: '251', duration: 215 }); } };
+    const preview = scSong(30);
+    await plugin.getStreamURL(preview);
+    assert.deepEqual(searches, ['Song Artist']);
+    assert.equal(relay.registered[0].info.id, VIDEO);
+    assert.equal(preview.duration, 215);
+    assert.equal(streamed.length, 0);
+
+    plugin.soundcloud.util.resolveTrack = async () => ({ title: 'Song', policy: 'ALLOW', media: { transcodings: [{ snipped: false }] } });
+    await plugin.getStreamURL(scSong(200));
+    assert.equal(relay.registered[1].url, 'https://cf-media.sndcdn.com/x');
 });

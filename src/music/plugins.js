@@ -17,6 +17,7 @@ const YOUTUBE_HOSTS = new Set([
 const VIDEO_ID = /^[\w-]{11}$/;
 const BLOCKED_AFTER_FAILURES = 3;
 const BLOCKED_PAUSE_MS = 10 * 60_000;
+const PREVIEW_SECONDS = 30;
 
 // Every song carries its guild id in metadata so proxy selection never depends on a cached member.
 const guildIdOf = (holder) => holder?.metadata?.guildId || holder?.member?.guild?.id || null;
@@ -35,7 +36,7 @@ function streamTtl(url) {
 }
 
 /**
- * Classify a YouTube URL: { type: 'video', id } | { type: 'playlist', id } | null.
+ * Classify a YouTube URL: { type: 'video' | 'playlist' | 'album', id } | null.
  */
 function parseYouTubeUrl(input) {
     let url;
@@ -45,6 +46,8 @@ function parseYouTubeUrl(input) {
         return null;
     }
     if (!YOUTUBE_HOSTS.has(url.hostname.toLowerCase())) return null;
+    const browse = url.pathname.match(/^\/browse\/(VL[\w-]+|MPREb_[\w-]+)$/);
+    if (browse) return browse[1].startsWith('VL') ? { type: 'playlist', id: browse[1].slice(2) } : { type: 'album', id: browse[1] };
 
     const list = url.searchParams.get('list');
     let videoId = url.searchParams.get('v');
@@ -169,8 +172,9 @@ class YouTubePlugin extends ExtractorPlugin {
         const guildId = guildIdOf(options);
         const proxy = ytdlp.proxyFor(guildId);
 
-        if (parsed.type === 'playlist') {
-            const info = await this.run(`https://www.youtube.com/playlist?list=${parsed.id}`, [
+        if (parsed.type === 'playlist' || parsed.type === 'album') {
+            const listUrl = parsed.type === 'album' ? `https://music.youtube.com/browse/${parsed.id}` : `https://www.youtube.com/playlist?list=${parsed.id}`;
+            const info = await this.run(listUrl, [
                 '--flat-playlist', '--playlist-end', String(config.bot.maxPlaylistSize),
             ], { proxy });
             const songs = (info.entries || [])
@@ -182,7 +186,7 @@ class YouTubePlugin extends ExtractorPlugin {
                 songs,
                 id: parsed.id,
                 name: info.title || 'YouTube playlist',
-                url: `https://www.youtube.com/playlist?list=${parsed.id}`,
+                url: listUrl,
                 thumbnail: songs[0].thumbnail,
             }, options);
         }
@@ -383,8 +387,30 @@ class RelayedSoundCloudPlugin extends SoundCloudPlugin {
         this.relay = relay;
     }
 
+    validate(url) {
+        if (!super.validate(url)) return false;
+        const parts = new URL(url).pathname.split('/').filter(Boolean);
+        return parts.length > 1 && !(parts.length === 2 && ['tracks', 'albums', 'sets', 'reposts', 'likes', 'popular-tracks', 'spotlight'].includes(parts[1]));
+    }
+
+    async searchSong(query, options) {
+        const songs = await this.search(query, 'track', 5, options);
+        return songs.find((song) => !(song.duration > 0 && song.duration <= PREVIEW_SECONDS)) || null;
+    }
+
     async getStreamURL(song) {
-        const url = await super.getStreamURL(song);
+        const track = await this.soundcloud.util.resolveTrack(song.url);
+        const transcodings = track.media?.transcodings || [];
+        if (this.youtube && config.providers.isEnabled('youtube') && (track.policy === 'SNIP' || (transcodings.length && transcodings.every((transcoding) => transcoding.snipped)))) {
+            const query = [track.title || song.name, track.publisher_metadata?.artist || track.user?.username || song.uploader?.name].filter(Boolean).join(' ');
+            const info = await this.youtube.searchInfo(query, guildIdOf(song)).catch((error) => log.warn(`YouTube search for SoundCloud preview "${query}" failed: ${error.message}`));
+            if (info) {
+                song.duration = Number(info.duration) || song.duration;
+                return relayStream(this.relay, { info, proxy: ytdlp.proxyFor(guildIdOf(song)) });
+            }
+        }
+        const url = await this.soundcloud.util.streamLink(track);
+        if (!url) throw new DisTubeError('SOUNDCLOUD_PLUGIN_RATE_LIMITED', 'Reached SoundCloud rate limits');
         return relayStream(this.relay, { url, proxy: ytdlp.proxyFor(guildIdOf(song)) });
     }
 }
@@ -403,5 +429,5 @@ class RelayedDirectLinkPlugin extends DirectLinkPlugin {
 
 module.exports = {
     YouTubePlugin, GenericPlugin, RelayedSoundCloudPlugin, RelayedDirectLinkPlugin,
-    parseYouTubeUrl, youtubeInfo, streamTtl, relayStream, AUDIO_FORMAT,
+    parseYouTubeUrl, youtubeInfo, streamTtl, relayStream, guildIdOf, AUDIO_FORMAT,
 };

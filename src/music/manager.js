@@ -8,6 +8,11 @@ const { RESTJSONErrorCodes } = require('discord.js');
 const config = require('../config');
 const i18n = require('../core/i18n');
 const { YouTubePlugin, GenericPlugin, RelayedSoundCloudPlugin, RelayedDirectLinkPlugin } = require('./plugins');
+const { TidalPlugin } = require('./tidal');
+const { SongLinkPlugin } = require('./songlink');
+const { AppleMusicPlugin } = require('./applemusic');
+const { DeezerPlugin } = require('./deezer');
+const { providerOf, aliasQuery, NSFW_PROVIDERS } = require('./providers');
 const { getRelay } = require('./relay');
 const { SessionStore } = require('./session');
 const { describeError, hostHint } = require('./errors');
@@ -50,15 +55,20 @@ class MusicManager {
         this.relay = getRelay();
         this.soundcloud = new RelayedSoundCloudPlugin({ relay: this.relay });
         this.youtube = new YouTubePlugin({ relay: this.relay, fallback: config.youtubeFallback ? this.soundcloud : null });
+        this.soundcloud.youtube = this.youtube;
         this.spotify = new SpotifyPlugin(config.spotify.clientId && config.spotify.clientSecret
             ? { api: { clientId: config.spotify.clientId, clientSecret: config.spotify.clientSecret } }
             : {});
+        this.tidal = new TidalPlugin({ relay: this.relay });
+        this.songlink = new SongLinkPlugin({ youtube: this.youtube, tidal: this.tidal, spotify: this.spotify });
+        this.applemusic = new AppleMusicPlugin();
+        this.deezer = new DeezerPlugin();
         this.direct = new RelayedDirectLinkPlugin({ relay: this.relay });
         this.generic = new GenericPlugin({ relay: this.relay });
 
         this.distube = new DisTube(client, {
-            // Order matters: the first extractor handles text searches (YouTube); the generic yt-dlp plugin must be last.
-            plugins: [this.youtube, this.spotify, this.soundcloud, this.direct, this.generic],
+            // Order matters: extractors handle text searches in order (Tidal only for source tidal, then YouTube); SongLink before the services it converts; the generic yt-dlp plugin must be last.
+            plugins: [this.songlink, this.tidal, this.youtube, this.applemusic, this.deezer, this.spotify, this.soundcloud, this.direct, this.generic],
             savePreviousSongs: true,
             emitAddSongWhenCreatingQueue: false,
             emitAddListWhenCreatingQueue: false,
@@ -73,6 +83,9 @@ class MusicManager {
         this.sessions = new SessionStore({
             youtube: this.youtube,
             spotify: this.spotify,
+            tidal: this.tidal,
+            applemusic: this.applemusic,
+            deezer: this.deezer,
             soundcloud: this.soundcloud,
             direct: this.direct,
             generic: this.generic,
@@ -145,6 +158,10 @@ class MusicManager {
     async play({ voiceChannel, textChannel, member, query, position = 0, onQueued = null }) {
         const guildId = voiceChannel.guild.id;
         if (this.#remaining(guildId) <= 0) throw this.#queueFull();
+        query = aliasQuery(query);
+        const provider = providerOf(query);
+        if (provider && !config.providers.isEnabled(provider)) throw new DisTubeError('PROVIDER_DISABLED', config.providers.displayName(provider));
+        if (NSFW_PROVIDERS.has(provider) && !isNsfwChannel(this.getQueue(guildId)?.textChannel || textChannel)) throw new DisTubeError('NSFW_SOURCE', `${provider} needs an age-restricted channel`);
 
         const requestedAt = Date.now();
         const metadata = { requesterId: member.id, guildId };
@@ -153,7 +170,7 @@ class MusicManager {
 
         let resolved;
         try {
-            resolved = await this.distube.handler.resolve(query, { member, metadata });
+            resolved = await (query.startsWith('phsearch1:') ? this.generic.resolve(query, { member, metadata }) : this.distube.handler.resolve(query, { member, metadata }));
         } catch (error) {
             if (joining && !(await joining) && !this.getQueue(guildId)) this.#scheduleLeave(guildId);
             throw error;

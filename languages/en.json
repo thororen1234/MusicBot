@@ -118,6 +118,22 @@
     "voice_no_permission": "**Missing voice channel permissions**\nThe bot doesn't have permission to join or speak in your voice channel.\n\n**Fix:** Go to your voice channel settings → Permissions → give the bot **Connect** and **Speak** permissions.",
     "unknown": "**An unexpected error occurred**\nSomething went wrong while processing your request.\n\n**Fix:** Try again in a moment. If the issue continues, check the bot console for the full error log."
   },
+  "providers": {
+    "disabled": "{provider} is disabled by this bot's configuration.",
+    "nsfw_only": "This source can only be used in an age-restricted channel."
+  },
+  "tidal": {
+    "auth_failed": "Couldn't log in to the Tidal server, check `TIDAL_SUBSONIC_USER` / `TIDAL_SUBSONIC_PASSWORD`.",
+    "not_found": "Couldn't find that on Tidal.",
+    "failed": "Couldn't reach Tidal right now, try again later."
+  },
+  "songlink": {
+    "invalid_key": "The SongLink API key is invalid (`SONGLINK_API_KEY`).",
+    "not_found": "Couldn't find a match for this link.",
+    "album_unsupported": "Albums from this service can't be played yet, send a song link instead.",
+    "platform_unavailable": "The link service isn't set up for this platform yet.",
+    "failed": "Couldn't convert this link right now, try again later."
+  },
   "ui": {
     "voice_full": "That voice channel is full.",
     "live": "Live",
