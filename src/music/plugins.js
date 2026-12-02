@@ -396,13 +396,19 @@ class RelayedSoundCloudPlugin extends SoundCloudPlugin {
 
     async searchSong(query, options) {
         const songs = await this.search(query, 'track', 5, options);
-        return songs.find((song) => !(song.duration > 0 && song.duration <= PREVIEW_SECONDS)) || null;
+        for (const song of songs.filter((song) => !(song.duration > 0 && song.duration <= PREVIEW_SECONDS))) {
+            const transcodings = (await this.soundcloud.util.resolveTrack(song.url)).media?.transcodings || [];
+            if (!transcodings.length || transcodings.some((transcoding) => !transcoding.format?.protocol?.includes('encrypted'))) return song;
+        }
+        return null;
     }
 
     async getStreamURL(song) {
         const track = await this.soundcloud.util.resolveTrack(song.url);
         const transcodings = track.media?.transcodings || [];
-        const preview = track.policy === 'SNIP' || (transcodings.length && transcodings.every((transcoding) => transcoding.snipped));
+        const playable = transcodings.filter((transcoding) => !transcoding.format?.protocol?.includes('encrypted'));
+        const encrypted = transcodings.length > 0 && !playable.length;
+        const preview = encrypted || track.policy === 'SNIP' || (transcodings.length && transcodings.every((transcoding) => transcoding.snipped));
         const target = { title: track.title || song.name, artist: track.publisher_metadata?.artist || track.user?.username || song.uploader?.name };
         if (preview && song.metadata?.source === 'tidal' && this.tidal?.configured) {
             const songs = await this.tidal.search([target.title, target.artist].filter(Boolean).join(' '), 5, { metadata: song.metadata })
@@ -421,7 +427,8 @@ class RelayedSoundCloudPlugin extends SoundCloudPlugin {
                 return relayStream(this.relay, { info, proxy: ytdlp.proxyFor(guildIdOf(song)) });
             }
         }
-        const url = await this.soundcloud.util.streamLink(track);
+        if (encrypted) throw new DisTubeError('SOUNDCLOUD_PLUGIN_DRM', 'This SoundCloud track is DRM protected');
+        const url = await this.soundcloud.util.streamLink({ ...track, media: { ...track.media, transcodings: playable } });
         if (!url) throw new DisTubeError('SOUNDCLOUD_PLUGIN_RATE_LIMITED', 'Reached SoundCloud rate limits');
         return relayStream(this.relay, { url, proxy: ytdlp.proxyFor(guildIdOf(song)) });
     }

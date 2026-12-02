@@ -267,7 +267,10 @@ test('SoundCloud profiles go to yt-dlp, previews are skipped in search and play 
     assert.equal(plugin.validate('https://soundcloud.com/artist/tracks'), false);
 
     const scSong = (duration) => new Song({ plugin, source: 'soundcloud', playFromSource: true, id: String(duration), name: 'Song', url: 'https://soundcloud.com/artist/song', duration, uploader: { name: 'Label' } });
-    plugin.search = async () => [scSong(30), scSong(200)];
+    const drm = { format: { protocol: 'ctr-encrypted-hls' } };
+    const hls = { format: { protocol: 'hls' } };
+    plugin.soundcloud.util = { resolveTrack: async (url) => ({ media: { transcodings: url.endsWith('drm') ? [drm] : [drm, hls] } }) };
+    plugin.search = async () => [scSong(30), Object.assign(scSong(250), { url: 'https://soundcloud.com/label/drm' }), scSong(200)];
     assert.equal((await plugin.searchSong('song', {})).duration, 200);
 
     const streamed = [];
@@ -287,6 +290,16 @@ test('SoundCloud profiles go to yt-dlp, previews are skipped in search and play 
     plugin.soundcloud.util.resolveTrack = async () => ({ title: 'Song', policy: 'ALLOW', media: { transcodings: [{ snipped: false }] } });
     await plugin.getStreamURL(scSong(200));
     assert.equal(relay.registered[1].url, 'https://cf-media.sndcdn.com/x');
+
+    plugin.soundcloud.util.resolveTrack = async () => ({ title: 'Song', policy: 'MONETIZE', media: { transcodings: [drm, hls] } });
+    await plugin.getStreamURL(scSong(200));
+    assert.deepEqual(streamed.at(-1).media.transcodings, [hls]);
+
+    plugin.soundcloud.util.resolveTrack = async () => ({ title: 'Song', policy: 'MONETIZE', media: { transcodings: [drm] } });
+    await plugin.getStreamURL(scSong(200));
+    assert.equal(relay.registered[3].info.id, VIDEO);
+    plugin.youtube = null;
+    await assert.rejects(plugin.getStreamURL(scSong(200)), /DRM protected/);
 });
 
 test('SoundCloud previews play an exact Tidal match when Tidal is the chosen source', async () => {
